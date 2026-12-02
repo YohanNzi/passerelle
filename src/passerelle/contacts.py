@@ -13,7 +13,7 @@ DIFFERENTES = "Personnes différentes"
 
 
 def traiter(entree, sortie, entreprise: str = "", decisions=None, lignes_en_plus=(), notes=(),
-            contacts_modifies=None) -> list[tuple[str, object]]:
+            contacts_modifies=None, formats_imposes=None) -> list[tuple[str, object]]:
     fichier = contacts_modifies or lire(entree)
     fichier.lignes.extend(lignes_en_plus)
     # Relecture d'un classeur Passerelle : les boîtes génériques sont dans leur propre onglet.
@@ -28,7 +28,7 @@ def traiter(entree, sortie, entreprise: str = "", decisions=None, lignes_en_plus
     lignes_doublons = lignes_a_valider(groupes, precedentes)
     generiques = [c for c in uniques if c.get("generique")]
     contacts = rattacher([qualifier(c) for c in uniques if not c.get("generique")])
-    formats = deduire(contacts)
+    formats = deduire(contacts) | (formats_imposes or {})
     mails_probables = appliquer(contacts, formats)
     roles = Counter(f for c in contacts for f in c.get("familles_role", "").split(", ") if f)
     services = Counter(c.get("service_retenu") or "(non déterminé)" for c in contacts)

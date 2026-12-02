@@ -253,3 +253,17 @@ def test_valeur_commencant_par_egal_reste_du_texte(tmp_path):
     feuille = load_workbook(sortie)["Contacts"]
     cellules = [c for ligne in feuille.iter_rows() for c in ligne if str(c.value or "").startswith("=")]
     assert cellules and all(c.data_type == "s" for c in cellules)
+
+
+def test_format_mail_impose_avec_sa_source(tmp_path):
+    source, sortie = tmp_path / "s.csv", tmp_path / "o.xlsx"
+    source.write_text("Prénom,Nom,Email\nAnne,Dupont,\nJean-Paul,Le Gall,\nPaul,Martin,pmartin@exemple.fr\n", encoding="utf-8")
+    assert main(["contacts", str(source), "-o", str(sortie), "-e", "Exemple SA",
+                 "-f", "Exemple SA=prenom.nom@groupe.fr", "--source-format", "Hunter, deviné"]) == 0
+    lignes = list(load_workbook(sortie)["Contacts"].iter_rows(values_only=True))
+    par = {r[lignes[0].index("Nom")]: dict(zip(lignes[0], r)) for r in lignes[1:]}
+    assert par["Dupont"]["Mail probable"] == "anne.dupont@groupe.fr" and "Hunter, deviné" in par["Dupont"]["Format de mail"]
+    assert par["Le Gall"]["Mail probable"] == "jean-paul.legall@groupe.fr"  # le format imposé l'emporte sur la déduction
+    assert "nom composé" in par["Le Gall"]["Format de mail"] and "nom composé" not in par["Dupont"]["Format de mail"]
+    assert not par["Martin"]["Mail probable"]
+    assert main(["contacts", str(source), "-o", str(sortie), "-f", "Exemple SA=inconnu@groupe.fr"]) == 2

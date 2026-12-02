@@ -46,6 +46,10 @@ cherche la règle qui les explique (`prenom.nom`, `pnom`, `pr+nom` pour deux let
 propose une adresse pour les autres contacts de l'entreprise, dans la colonne **Mail probable**. La colonne
 **Format de mail** indique la règle et le nombre de mails qui l'appuient. Si deux règles expliquent aussi bien les
 exemples, rien n'est proposé. Ces adresses ne sont pas vérifiées : la colonne Email n'est jamais remplie par déduction.
+Quand le format vient d'ailleurs (un outil comme Hunter, une signature de mail), l'imposer avec sa source :
+`passerelle contacts fichier.xlsx -f "Exemple SA=prenom.nom@exemple.fr" --source-format "Hunter 2026-12-02, non vérifié"`
+(option répétable, aussi disponible sur `croiser`). Le format imposé l'emporte sur la déduction et sa source est
+reprise dans la colonne Format de mail. Les noms composés ou à particule sont signalés « à vérifier ».
 En pratique : enrichir deux ou trois contacts par entreprise suffit, en choisissant des noms simples (sans
 particule ni tiret) pour que la règle soit sans ambiguïté.
 

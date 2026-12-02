@@ -61,6 +61,19 @@ def deduire(contacts: list[dict]) -> dict[str, dict]:
     return resultats
 
 
+def lire_imposes(valeurs: list[str], source: str) -> dict[str, dict]:
+    """« Entreprise=prenom.nom@domaine.fr » → règle imposée, qui l'emporte sur la déduction."""
+    imposes = {}
+    for v in valeurs or []:
+        entreprise, _, regle = v.rpartition("=")
+        fmt, _, domaine = regle.partition("@")
+        if not entreprise.strip() or fmt not in FORMATS or "." not in domaine:
+            raise ValueError(f"Format de mail illisible : « {v} ». Attendu : Entreprise=format@domaine, "
+                             f"avec un format parmi {', '.join(FORMATS)}.")
+        imposes[entreprise.strip()] = {"format": fmt, "domaine": domaine.strip().lower(), "source": source}
+    return imposes
+
+
 def appliquer(contacts: list[dict], formats: dict[str, dict]) -> int:
     """Remplit « mail probable » pour les contacts sans mail. Renvoie le nombre d'adresses proposées."""
     proposes = 0
@@ -74,13 +87,14 @@ def appliquer(contacts: list[dict], formats: dict[str, dict]) -> int:
             continue
         locale = FORMATS[regle["format"]](prenoms[0], noms[0])
         c["mail_probable"] = f"{locale}@{regle['domaine']}"
-        compose = " ; nom composé, à vérifier" if len(prenoms) > 1 or len(noms) > 1 else ""
-        c["format_mail"] = (f"{regle['format']}@{regle['domaine']} (déduit de {regle['appuis']}/{regle['total']} "
-                            f"mails connus{compose})")
+        brut = f"{c.get('prenom', '')}|{c.get('nom', '')}".strip()
+        compose = " ; nom composé, à vérifier" if re.search(r"[\s'’-]", brut) else ""
+        origine = regle.get("source") or f"déduit de {regle['appuis']}/{regle['total']} mails connus"
+        c["format_mail"] = f"{regle['format']}@{regle['domaine']} ({origine}{compose})"
         proposes += 1
     return proposes
 
 
 def resume(formats: dict[str, dict]) -> str:
-    return ", ".join(f"{e} : {r['format']}@{r['domaine']} ({r['appuis']}/{r['total']})"
+    return ", ".join(f"{e} : {r['format']}@{r['domaine']} ({r.get('source') or str(r['appuis']) + '/' + str(r['total'])})"
                      for e, r in sorted(formats.items())) or "aucun"

@@ -20,6 +20,11 @@ def main(argv: list[str] | None = None) -> int:
     x.add_argument("-o", "--sortie", type=Path)
     x.add_argument("-e", "--entreprise", default="")
     x.add_argument("--sans-ajout", action="store_true", help="Ne pas ajouter les personnes absentes du classeur")
+    for commande in (p, x):
+        commande.add_argument("-f", "--format-mail", action="append", default=[], metavar="ENTREPRISE=FORMAT@DOMAINE",
+                              help="Format de mail à appliquer, ex. « Exemple SA=prenom.nom@exemple.fr » (répétable)")
+        commande.add_argument("--source-format", default="format indiqué à la main, non vérifié",
+                              help="Origine du format imposé, reprise dans la colonne « Format de mail »")
     e = sous.add_parser("exemple", help="Crée un fichier de contacts fictif pour essayer l'outil.")
     e.add_argument("sortie", type=Path, nargs="?", default=Path("contacts-fictifs.xlsx"))
     args = parser.parse_args(argv)
@@ -30,11 +35,19 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Fichier fictif créé : {args.sortie}")
         return 0
 
+    from .formats_mail import lire_imposes
+    try:
+        imposes = lire_imposes(args.format_mail, args.source_format)
+    except ValueError as erreur:
+        print(f"Erreur : {erreur}", file=sys.stderr)
+        return 2
+
     if args.commande == "croiser":
         from .croiser import croiser
         sortie = args.sortie or args.classeur.with_name(f"{args.classeur.stem}-croise.xlsx")
         try:
-            controle = croiser(args.classeur, args.resultats, sortie, args.source, args.entreprise, not args.sans_ajout)
+            controle = croiser(args.classeur, args.resultats, sortie, args.source, args.entreprise, not args.sans_ajout,
+                              imposes)
         except (ValueError, FileNotFoundError) as erreur:
             print(f"Erreur : {erreur}", file=sys.stderr)
             return 1
@@ -46,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
     from .contacts import traiter
     sortie = args.sortie or args.entree.with_name(f"{args.entree.stem}-passerelle.xlsx")
     try:
-        controle = traiter(args.entree, sortie, args.entreprise, args.decisions)
+        controle = traiter(args.entree, sortie, args.entreprise, args.decisions, formats_imposes=imposes)
     except (ValueError, FileNotFoundError) as erreur:
         print(f"Erreur : {erreur}", file=sys.stderr)
         return 1

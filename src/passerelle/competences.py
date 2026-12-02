@@ -59,7 +59,8 @@ SYNONYMES = {
     "TensorFlow": ["tensorflow"],
     "PyTorch": ["pytorch"],
     "IA générative": ["ia generative", "genai", "llm", "llms", "rag", "openai", "langchain"],
-    "Scrum": ["scrum", "agile", "agilite", "kanban"],
+    "Scrum": ["scrum", "agile", "agilite", "kanban", "agile scrum", "methodes agiles", "methodologie agile",
+              "gestion de projet agile"],
     "SAFe": ["safe"],
     "SAP": ["sap", "sap s4", "s 4hana", "s4hana"],
     "Salesforce": ["salesforce"],
@@ -88,6 +89,14 @@ SYNONYMES = {
     "Cisco": ["cisco", "cisco unified cm"],
     "VoIP": ["voip", "telephonie sur ip", "toip"],
     "Stockage SAN/NAS": ["san", "nas", "stockage"],
+    "Cybersécurité": ["cybersecurite", "securite informatique", "securite si", "ssi"],
+    "Réseau": ["reseau", "reseaux", "lan", "wan", "tcp ip", "routage"],
+    "Vault": ["vault", "hashicorp vault"],
+    "PKI": ["pki", "infrastructure a cle publique"],
+    "Artifactory": ["artifactory", "jfrog", "jfrog artifactory"],
+    "Bitbucket": ["bitbucket"],
+    "MCO": ["mco", "maintien en condition operationnelle"],
+    "CATIA": ["catia", "catia v5", "cao", "catia cao"],
     "Office 365": ["office 365", "o365", "microsoft 365", "m365"],
 }
 
@@ -102,6 +111,7 @@ FAMILLES = {
     "Test": {"Selenium", "Cypress", "Playwright", "Robot Framework", "Postman", "SoapUI", "Cucumber", "Xray",
              "Squash", "HP ALM"},
     "Automatisation des tests": {"Selenium", "Cypress", "Playwright", "Robot Framework"},
+    "Réseau": {"Cisco", "VoIP"},
     "Infrastructure": {"Windows Server", "Active Directory", "VMware", "Citrix", "Linux", "Cisco"},
     "DevOps": {"Docker", "Kubernetes", "Terraform", "Ansible", "Jenkins", "GitLab CI", "GitHub Actions"},
 }
@@ -128,7 +138,12 @@ def normaliser(competence: str) -> str:
     if k in _INDEX:
         return _INDEX[k]
     sans_version = re.sub(r"\s+v?\d+(\.\d+)*$", "", k)  # « angular 15 » → « angular »
-    return _INDEX.get(sans_version, brut)
+    if sans_version in _INDEX:
+        return _INDEX[sans_version]
+    for morceau in re.findall(r"[^()]+", brut):  # « BDD (Gherkin) » → BDD, sinon Gherkin
+        if _cle(morceau) in _INDEX:
+            return _INDEX[_cle(morceau)]
+    return brut
 
 
 def liste(valeur) -> list[str]:

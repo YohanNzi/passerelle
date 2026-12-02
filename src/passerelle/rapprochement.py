@@ -36,6 +36,8 @@ METHODE = [
     ("Lieu", f"{POIDS['lieu']} points si même région, mobilité nationale ou télétravail complet."),
     ("Critère non renseigné", "Moitié des points : une donnée manquante ne vaut ni un oui ni un non. "
                               "La colonne « À vérifier » la signale."),
+    ("Contraintes de la mission", "Habilitation, présence sur site, horaires… : recopiées dans « À vérifier » pour "
+                                  "chaque profil, à confirmer avec le candidat. Elles ne changent jamais le score."),
     ("Ce qui n'est jamais utilisé", "Âge, genre, nationalité, photo, situation familiale, santé : non lus, non conservés."),
     ("Avant d'utiliser le résultat", "Relire la justification, vérifier les points « À vérifier » avec le candidat, "
                                      "et noter la décision dans la colonne Décision."),
@@ -108,6 +110,9 @@ def evaluer(c: dict, m: dict) -> dict:
         points["lieu"] = INCONNU
         if m.get("lieu"):
             a_verifier.append("mobilité")
+
+    if m.get("contraintes"):  # habilitation, présence sur site, horaires : jamais notées, toujours à confirmer
+        a_verifier.append("contraintes : " + m["contraintes"])
 
     score = round(sum(POIDS[k] * v for k, v in points.items()))
     return {"score": score, "couvertes": ", ".join(ok), "manquantes": ", ".join(manquantes),

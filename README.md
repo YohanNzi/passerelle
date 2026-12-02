@@ -93,3 +93,25 @@ sont exclus du dépôt.
 Skills → importer le zip (l'exécution de code doit être activée). Avec le connecteur **FullEnrich** branché,
 la skill cherche les décideurs de l'entreprise visée et complète le classeur (`passerelle croiser`).
 Toute action qui consomme des crédits FullEnrich est soumise à confirmation.
+
+## Vivier, dossiers de compétences et missions
+
+Le circuit : un CV arrive (PDF, Word, photo) → Claude en tire une fiche JSON → `dossier` produit le dossier de
+compétences Word au format de la société, et `candidats` ajoute la personne au vivier → `rapprocher` propose, pour
+chaque mission ouverte, les profils les plus proches.
+
+| Commande | Rôle |
+|---|---|
+| `passerelle dossier fiches.json -o dossiers/ [-g gabarit.docx]` | un dossier de compétences anonyme (initiales) par fiche |
+| `passerelle candidats fiches.json [-a vivier.xlsx]` | ajoute ou complète le vivier ; statut et notes saisis à la main sont gardés |
+| `passerelle missions fiches.json [-a missions.xlsx]` | idem pour les missions, contraintes comprises (habilitation, sur site, 2x9) |
+| `passerelle rapprocher vivier.xlsx missions.xlsx` | score sur 100 expliqué critère par critère, matrice, vue par candidat, méthode |
+
+**Gabarit** : un .docx dont le corps contient un paragraphe modèle par bloc, repéré par un marqueur
+(`{{initiales}}`, `{{titre}}`, `{{section}}`, `{{puce}}`, tableau `{{categorie}}`/`{{valeurs}}`, `{{formation}}`,
+`{{diplome}}`, `{{texte}}`, `{{poste}}`/`{{periode}}`, `{{sous_titre}}`, `{{paragraphe}}`, `{{realisation}}`,
+`{{environnement}}`). En-tête, pied de page, styles et logo restent ceux du gabarit. Le gabarit de la société n'est
+pas dans ce dépôt : `construire-skill.sh` l'ajoute au paquet de la skill (variable `GABARIT`).
+
+**Rapprochement** : une aide au choix. Aucun profil n'est écarté, les contraintes de mission ne sont jamais notées
+mais toujours affichées « À vérifier », et âge, genre, nationalité, photo ou adresse ne sont ni lus ni conservés.

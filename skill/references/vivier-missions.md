@@ -1,6 +1,10 @@
-# Vivier, missions et rapprochement
+# Vivier, dossiers de compétences, missions et rapprochement
 
-Trois commandes, à lancer depuis `scripts/` :
+Le circuit : un CV arrive (PDF, Word, photo) → une fiche JSON → le **dossier de compétences** au format de la
+société et une ligne du **vivier** → rapprochement avec les **missions** ouvertes.
+
+Quatre commandes, à lancer depuis `scripts/` :
+- `python -m passerelle dossier fiche.json -o dossiers/` : un dossier de compétences Word par fiche ;
 - `python -m passerelle candidats fiches.json -a vivier.xlsx` : ajoute ou complète des candidats ;
 - `python -m passerelle missions fiches.json -a missions.xlsx` : ajoute ou complète des missions ;
 - `python -m passerelle rapprocher vivier.xlsx missions.xlsx -o rapprochement.xlsx`.
@@ -33,6 +37,42 @@ Mission :
   postale. Passerelle les écarte de toute façon et le signale dans l'onglet Contrôle.
 - Un document illisible ou ambigu : le dire, et demander plutôt que d'inventer.
 
+### Dossier de compétences : champs en plus dans la même fiche
+```json
+{"titre": "Ingénieur QA / Analyste de test",
+ "savoir_faire": ["Définir et mettre en place une stratégie de test…", "…"],
+ "competences_techniques": {"Outils de test": "Squash, Xray, Selenium", "Langages": "Python, SQL"},
+ "formations": [{"periode": "2018", "ecole": "Université …", "diplome": "Master 2 …"}],
+ "certifications": "ISTQB Foundation (2021)", "langues": "Français courant — Anglais avancé",
+ "experiences": [{"poste": "QA Testeur", "societe": "TDF", "periode": "Septembre 2022 – aujourd'hui",
+                  "client": "", "lieu": "Montrouge", "contexte": "…", "realisations": ["…", "…"],
+                  "environnement": "Jira, Xray, Selenium"}],
+ "projets": []}
+```
+- **Fidélité au CV** : reformuler (verbes d'action à l'infinitif, phrases courtes, comme le gabarit), regrouper,
+  corriger l'orthographe ; **ne rien ajouter** : ni compétence, ni chiffre, ni résultat absent du CV.
+- `savoir_faire` : 4 à 6 lignes qui résument le métier ; `competences_techniques` : 4 à 10 catégories.
+- Expériences de la plus récente à la plus ancienne ; une expérience sans contexte ni réalisation garde son en-tête.
+- Le dossier est **anonyme** : initiales calculées (prénom + 2 lettres du nom), ni mail, ni téléphone, ni adresse.
+- La commande signale les sections vides : les compléter avec l'utilisateur, ou les laisser vides.
+- Après génération, proposer à l'utilisateur de relire le Word : c'est lui qui l'envoie.
+
+Une fiche avec ces champs sert aussi au vivier : `candidats` en tire les compétences si `competences` est absent.
+
+### Missions : où les trouver et quoi relever
+Les missions arrivent en fiche PDF ou Word, en capture d'écran d'un portail d'appels d'offres, ou dans le corps
+d'un mail (collé dans la conversation, ou déposé en .eml / .msg). Relever aussi :
+- `debut`, `fin`, `duree`, `diplome`, `savoir_etre` quand ils sont donnés ;
+- `contraintes` : habilitation ou nationalité exigée, présence sur site, horaires en 2x8 / 2x9, déplacements.
+  Les recopier **telles quelles** : elles ne sont jamais notées, Passerelle les affiche dans « À vérifier ».
+  Ne jamais en déduire quoi que ce soit sur un candidat : c'est à l'utilisateur de le vérifier avec lui.
+- Niveaux demandés (« niveau 3/4 ») : les garder dans `notes`.
+
+### Harmoniser les libellés avant de rapprocher
+Le rapprochement compare des libellés. Quand une compétence est la même sous deux noms (« Câblage électrique »
+dans le CV, « Systèmes électriques » dans la mission), écrire le **même libellé** des deux côtés dans les fiches,
+en suivant celui de la mission. Ne jamais prêter à un candidat une compétence qu'il n'a pas.
+
 ## 2. Mettre à jour les classeurs
 Lancer `candidats` ou `missions` avec le dernier classeur de l'utilisateur en `-a`. Une fiche déjà présente
 (même mail, ou même prénom et nom ; même référence de mission, ou même titre et client) est complétée sans
@@ -41,7 +81,9 @@ et signaler les « compétences hors référentiel » (elles sont comparées tel
 
 ## 3. Rapprocher
 Lancer `rapprocher` sur le vivier et les missions. Présenter, pour chaque mission, les 3 premiers profils avec
-leur score, les compétences manquantes et les points « À vérifier ». Le classeur contient aussi la matrice
+leur score, les compétences manquantes et les points « À vérifier ». **Relire les « manquantes »** des premiers
+profils à la lumière des CV : signaler celles qui sont couvertes sous un autre nom ou par une expérience proche, en
+le présentant comme une appréciation à confirmer, sans changer le score. Le classeur contient aussi la matrice
 complète, la vue par candidat et la méthode de calcul (onglet Méthode).
 
 **C'est une aide au choix, pas une sélection.** Le dire en présentant le résultat :

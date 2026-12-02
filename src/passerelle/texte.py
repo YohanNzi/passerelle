@@ -17,6 +17,15 @@ def cle(texte) -> str:
     return " ".join(t.split())
 
 
+def fiches_json(donnees) -> list[dict]:
+    """Liste de fiches, une enveloppe {"candidats": [...]}, ou une fiche seule (qui peut contenir des listes)."""
+    if isinstance(donnees, dict):
+        valeurs = list(donnees.values())
+        enveloppe = len(donnees) == 1 and isinstance(valeurs[0], list) and all(isinstance(v, dict) for v in valeurs[0])
+        donnees = valeurs[0] if enveloppe else [donnees]
+    return [d for d in donnees if isinstance(d, dict)] if isinstance(donnees, list) else []
+
+
 def propre(valeur) -> str:
     if valeur is None:
         return ""

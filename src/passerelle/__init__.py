@@ -40,6 +40,10 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("vivier", type=Path)
     r.add_argument("missions", type=Path)
     r.add_argument("-o", "--sortie", type=Path, default=Path("rapprochement.xlsx"))
+    d = sous.add_parser("dossier", help="Produit le dossier de compétences Word de chaque fiche candidat (JSON).")
+    d.add_argument("fiches", type=Path)
+    d.add_argument("-o", "--sortie", type=Path, default=Path("."), help="Dossier où écrire les .docx")
+    d.add_argument("-g", "--gabarit", type=Path, help="Gabarit Word à marqueurs (défaut : celui fourni)")
     m = sous.add_parser("modeles", help="Écrit le fichier de modèles de messages par défaut, à adapter.")
     m.add_argument("sortie", type=Path, nargs="?", default=Path("modeles-messages.toml"))
     e = sous.add_parser("exemple", help="Crée un fichier de contacts fictif pour essayer l'outil.")
@@ -50,6 +54,17 @@ def main(argv: list[str] | None = None) -> int:
         from .exemple import creer
         creer(args.sortie)
         print(f"Fichier fictif créé : {args.sortie}")
+        return 0
+
+    if args.commande == "dossier":
+        from .dossier import traiter as traiter_dossiers
+        try:
+            produits = traiter_dossiers(args.fiches, args.sortie, args.gabarit)
+        except (ValueError, FileNotFoundError, KeyError) as erreur:
+            print(f"Erreur : {erreur}", file=sys.stderr)
+            return 1
+        for fichier, etat in produits:
+            print(f"{fichier} : {etat}")
         return 0
 
     if args.commande in ("candidats", "missions", "rapprocher"):

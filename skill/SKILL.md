@@ -1,6 +1,6 @@
 ---
 name: passerelle
-description: Organise le travail d'un business manager d'ESN dans des classeurs Excel - prospection (liste de contacts d'une entreprise à nettoyer, prioriser, compléter avec FullEnrich, brouillons de messages, relances), vivier de candidats (CV en PDF, Word ou image), missions (fiches de mission, appels d'offres, mails) et rapprochement candidats ↔ missions avec justification. À utiliser dès que l'utilisateur dépose des contacts, des CV ou des fiches de mission, ou parle de prospecter, de qualifier un profil, de positionner un consultant ou de trouver qui proposer sur une mission.
+description: Organise le travail d'un business manager d'ESN - prospection (liste de contacts d'une entreprise à nettoyer, prioriser, compléter avec FullEnrich, brouillons de messages, relances), CV reçus (PDF, Word, photo) transformés en dossier de compétences Word au format de la société et ajoutés au vivier, missions (fiches PDF ou Word, captures d'appels d'offres, mails) et rapprochement candidats ↔ missions avec justification. À utiliser dès que l'utilisateur dépose des contacts, des CV ou des fiches de mission, ou parle de prospecter, de qualifier un profil, de positionner un consultant ou de trouver qui proposer sur une mission.
 ---
 
 # Passerelle
@@ -13,7 +13,7 @@ Toujours lancer depuis ce dossier : `cd scripts && python -m passerelle <command
 |---|---|
 | découvre Passerelle, ou c'est la première conversation | `references/demarrage.md` |
 | dépose une liste de contacts, veut prospecter une entreprise | `references/prospection.md` |
-| dépose des CV, des fiches de mission ou des mails de mission, veut savoir qui proposer | `references/vivier-missions.md` |
+| dépose des CV, veut un dossier de compétences, dépose des fiches ou mails de mission, veut savoir qui proposer | `references/vivier-missions.md` |
 
 ## Règles communes
 - **Les classeurs ne restent pas d'une conversation à l'autre** : demander au début le dernier classeur

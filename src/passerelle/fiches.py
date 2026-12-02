@@ -15,7 +15,7 @@ from . import competences
 from .lecture import _tableau
 from .normalisation import mail_valide, nom_propre
 from .suivi import lire_date
-from .texte import cle, propre
+from .texte import cle, fiches_json, propre
 
 # Données qui n'ont rien à faire dans un rapprochement (discrimination à l'embauche) : jamais gardées.
 SENSIBLES = {"age", "date de naissance", "date naissance", "naissance", "nationalite", "photo", "sexe", "genre",
@@ -52,7 +52,9 @@ MISSION = [
     ("client", "Client", 18, ["client", "entreprise", "societe", "company"]),
     ("lieu", "Lieu", 16, ["lieu", "localisation", "ville", "location", "site"]),
     ("teletravail", "Télétravail", 14, ["teletravail", "remote", "full remote"]),
-    ("debut", "Début", 12, ["debut", "date de debut", "demarrage", "start", "date debut"]),
+    ("debut", "Début", 12, ["debut", "date de debut", "demarrage", "start", "date debut", "date de demarrage",
+                            "date de debut souhaitee"]),
+    ("fin", "Fin", 12, ["fin", "date de fin", "date de fin souhaitee", "end"]),
     ("duree", "Durée", 12, ["duree", "duration"]),
     ("tjm_max", "TJM max", 10, ["tjm max", "tjm", "budget", "taux journalier", "tarif"]),
     ("requises", "Compétences requises", 45, ["competences requises", "requises", "obligatoires", "must have",
@@ -62,11 +64,17 @@ MISSION = [
     ("experience_min", "Expérience min (ans)", 10, ["experience min", "experience minimum", "experience",
                                                     "annees d experience"]),
     ("langues", "Langues", 16, ["langues", "languages"]),
+    ("diplome", "Diplôme", 18, ["diplome", "diplomes", "formation", "niveau d etudes"]),
+    ("savoir_etre", "Savoir-être", 24, ["savoir etre", "soft skills", "soft skill", "qualites"]),
+    ("contraintes", "Contraintes", 30, ["contraintes", "contrainte operationnelle", "conditions", "exigences",
+                                        "habilitation"]),
     ("source", "Source", 24, ["source", "fichier", "mail"]),
     ("statut", "Statut", 12, ["statut", "status"]),
     ("notes", "Notes", 30, ["notes", "note", "commentaire", "commentaires"]),
     ("maj", "Mis à jour", 12, ["mis a jour", "maj", "mise a jour"]),
 ]
+# Contenu du dossier de compétences (commande `dossier`) : lu ailleurs, ni recopié en notes ni dans le vivier.
+DOSSIER = {"savoir faire", "competences techniques", "formations", "experiences", "projets", "initiales"}
 STATUTS = {"candidat": ["Disponible", "En mission", "Placé", "Inactif"],
            "mission": ["Ouverte", "Pourvue", "Perdue", "Abandonnée"]}
 LISTES = {"competences", "requises", "souhaitees"}
@@ -96,10 +104,7 @@ def nombre(valeur) -> float | None:
 
 def _brutes(chemin: Path) -> list[dict]:
     if chemin.suffix.lower() == ".json":
-        donnees = json.loads(chemin.read_text(encoding="utf-8"))
-        if isinstance(donnees, dict):
-            donnees = next((v for v in donnees.values() if isinstance(v, list)), [donnees])
-        return [d for d in donnees if isinstance(d, dict)]
+        return fiches_json(json.loads(chemin.read_text(encoding="utf-8")))
     tableau = _tableau(chemin)
     if not tableau:
         return []
@@ -110,13 +115,20 @@ def _brutes(chemin: Path) -> list[dict]:
 def normaliser(brute: dict, genre: str) -> tuple[dict, list[str]]:
     """Fiche aux champs du schéma ; renvoie aussi les clés sensibles écartées."""
     index = _index(genre)
-    fiche, ecartees, autres = {}, [], []
+    fiche, ecartees, autres, deduites = {}, [], [], ""
     for cle_brute, valeur in brute.items():
         k = cle(cle_brute)
         if k in SENSIBLES:
             ecartees.append(str(cle_brute))
             continue
         champ = index.get(k)
+        if champ is None and k == "competences techniques" and genre == "candidat":
+            categories = valeur.values() if isinstance(valeur, dict) else \
+                [v.get("valeurs", "") for v in valeur or [] if isinstance(v, dict)]
+            deduites = ", ".join(", ".join(v) if isinstance(v, list) else str(v) for v in categories)
+            continue
+        if champ is None and k in DOSSIER:
+            continue
         if champ is None:
             if propre(valeur):
                 autres.append(f"{cle_brute} : {propre(valeur)}")
@@ -124,12 +136,14 @@ def normaliser(brute: dict, genre: str) -> tuple[dict, list[str]]:
         if champ in fiche and fiche[champ]:
             continue
         fiche[champ] = valeur
+    if deduites and not fiche.get("competences"):  # compétences du vivier tirées du tableau du dossier
+        fiche["competences"] = deduites
     for champ in LISTES:
         if champ in fiche or genre == ("candidat" if champ == "competences" else "mission"):
             fiche[champ] = competences.liste(fiche.get(champ, ""))
     for champ in NOMBRES & fiche.keys():
         fiche[champ] = nombre(fiche[champ])
-    for champ in ("langues", "certifications", "secteurs"):
+    for champ in ("langues", "certifications", "secteurs", "savoir_etre", "contraintes", "diplome"):
         if isinstance(fiche.get(champ), (list, tuple)):
             fiche[champ] = ", ".join(str(v) for v in fiche[champ])
     for champ, valeur in list(fiche.items()):
@@ -140,7 +154,7 @@ def normaliser(brute: dict, genre: str) -> tuple[dict, list[str]]:
             fiche[champ] = nom_propre(fiche[champ])
     if fiche.get("email") and not mail_valide(fiche["email"]):
         autres.append(f"mail illisible : {fiche.pop('email')}")
-    for champ in ("disponibilite", "debut"):
+    for champ in ("disponibilite", "debut", "fin"):
         if fiche.get(champ):
             fiche[champ] = lire_date(fiche[champ]) or fiche[champ]
     if autres:

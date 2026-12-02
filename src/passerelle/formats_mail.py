@@ -1,7 +1,8 @@
 """Mail probable : deviner l'adresse d'un contact à partir du domaine et du format de son entreprise.
 
 Pour chaque entreprise, du plus fiable au moins fiable :
-- domaine : celui des mails connus, sinon celui indiqué (option -D), sinon celui du site web (colonne Domaine) ;
+- domaine : celui indiqué (option -D), sinon celui des mails connus (hors messageries personnelles),
+  sinon celui du site web (colonne Domaine) ;
 - format : imposé avec sa source, sinon déduit des mails connus, sinon le plus courant (prenom.nom).
 Les adresses produites sont des pistes : elles vont dans une colonne à part, avec leur fiabilité,
 et ne remplacent jamais un mail connu.
@@ -9,7 +10,7 @@ et ne remplacent jamais un mail connu.
 import re
 from collections import Counter
 
-from .texte import sans_accents
+from .texte import cle, sans_accents
 
 # Du plus courant au plus rare dans les entreprises françaises : sert de format par défaut et à départager.
 FORMATS = {
@@ -29,6 +30,11 @@ FORMATS = {
 }
 ORDRE = list(FORMATS)
 AUTRES_PISTES = 3
+# Messageries personnelles : un mail perso ne dit rien du domaine de l'entreprise.
+MESSAGERIES = {"gmail.com", "googlemail.com", "hotmail.com", "hotmail.fr", "outlook.com", "outlook.fr", "live.com",
+               "live.fr", "msn.com", "yahoo.com", "yahoo.fr", "icloud.com", "me.com", "aol.com", "orange.fr",
+               "wanadoo.fr", "free.fr", "sfr.fr", "neuf.fr", "laposte.net", "bbox.fr", "proton.me", "protonmail.com",
+               "gmx.fr", "gmx.com"}
 
 
 def _variantes(texte: str) -> list[str]:
@@ -69,7 +75,7 @@ def lire_imposes(valeurs: list[str], source: str) -> dict[str, dict]:
         if fmt not in FORMATS or not domaine_propre(domaine):
             raise ValueError(f"Format de mail illisible : « {entreprise}={regle} ». Attendu : Entreprise=format@domaine, "
                              f"avec un format parmi {', '.join(FORMATS)}.")
-        imposes[entreprise] = {"format": fmt, "domaine": domaine_propre(domaine), "source": source}
+        imposes[cle(entreprise)] = {"format": fmt, "domaine": domaine_propre(domaine), "source": source}
     return imposes
 
 
@@ -79,30 +85,33 @@ def lire_domaines(valeurs: list[str]) -> dict[str, str]:
     for entreprise, domaine in _lire_paires(valeurs, "Domaine"):
         if not domaine_propre(domaine):
             raise ValueError(f"Domaine illisible : « {entreprise}={domaine} ».")
-        domaines[entreprise] = domaine_propre(domaine)
+        domaines[cle(entreprise)] = domaine_propre(domaine)
     return domaines
 
 
 def deduire(contacts: list[dict], imposes: dict | None = None, domaines: dict | None = None) -> dict[str, dict]:
     """Par entreprise : format, domaine, fiabilité et origine de la règle."""
-    imposes, domaines = imposes or {}, domaines or {}
+    imposes = {cle(k): v for k, v in (imposes or {}).items()}
+    domaines = {cle(k): v for k, v in (domaines or {}).items()}
     par_entreprise: dict[str, list[dict]] = {}
     for c in contacts:
         if c.get("entreprise"):
             par_entreprise.setdefault(c["entreprise"], []).append(c)
     regles = {}
     for entreprise, membres in par_entreprise.items():
-        if entreprise in imposes:
-            regles[entreprise] = {**imposes[entreprise], "fiabilite": "indiquée", "autres": []}
+        k = cle(entreprise)
+        if k in imposes:
+            regles[entreprise] = {**imposes[k], "fiabilite": "indiquée", "autres": []}
             continue
-        connus = [c for c in membres if c.get("email") and not c.get("mail_invalide")]
-        if connus:
+        connus = [c for c in membres if c.get("email") and not c.get("mail_invalide")
+                  and c["email"].split("@")[1] not in MESSAGERIES]
+        if k in domaines:
+            domaine, origine_domaine = domaines[k], "domaine indiqué"
+        elif connus:
             domaine = Counter(c["email"].split("@")[1] for c in connus).most_common(1)[0][0]
             origine_domaine = "domaine des mails connus"
-        elif entreprise in domaines:
-            domaine, origine_domaine = domaines[entreprise], "domaine indiqué"
         else:
-            sites = Counter(d for d in (domaine_propre(c.get("domaine", "")) for c in membres) if d)
+            sites = Counter(d for d in (domaine_propre(c.get("domaine", "")) for c in membres) if d and d not in MESSAGERIES)
             if not sites:
                 continue
             domaine, origine_domaine = sites.most_common(1)[0][0], "domaine du site, peut différer de celui des mails"

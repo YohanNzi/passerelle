@@ -49,7 +49,7 @@ et du format de son entreprise, pris du plus fiable au moins fiable :
 | Format | imposé avec `-f "Entreprise=prenom.nom@exemple.fr" --source-format "…"` | indiquée |
 | | déduit des mails connus de l'entreprise (fichier ou `croiser`) | déduite, ou ambiguë si plusieurs règles collent |
 | | à défaut, `prenom.nom`, le plus courant | par défaut |
-| Domaine | celui des mails connus, sinon `-D "Entreprise=exemple.fr"`, sinon la colonne Domaine / Site web | précisé dans Format de mail |
+| Domaine | `-D "Entreprise=exemple.fr"`, sinon celui des mails connus (hors Gmail, Orange…), sinon la colonne Domaine / Site web | précisé dans Format de mail |
 
 - **Autres pistes** : quand le format est « par défaut » ou « ambiguë », les variantes suivantes (`pnom`, `p.nom`…).
 - **Format de mail** : la règle appliquée et son origine. Les noms composés ou à particule sont signalés « à vérifier ».

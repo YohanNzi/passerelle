@@ -305,3 +305,15 @@ def test_colonne_domaine_et_option_D_dans_le_classeur(tmp_path):
         assert not par["Durand"]["Mail probable"]
         controle = dict(wb["Contrôle"].iter_rows(min_row=2, values_only=True))
         assert controle["Entreprises sans domaine connu (pas de mail probable)"] == "Gamma"
+
+
+def test_mail_perso_ignore_et_entreprise_sans_casse():
+    from passerelle.formats_mail import appliquer, deduire, lire_domaines
+    contacts = [{"prenom": "Anne", "nom": "Dupont", "entreprise": "Alpha", "email": "anne.dupont@gmail.com"},
+                {"prenom": "Paul", "nom": "Martin", "entreprise": "Alpha", "email": ""},
+                {"prenom": "Luc", "nom": "Durand", "entreprise": "Beta", "email": "luc@orange.fr"},
+                {"prenom": "Léa", "nom": "Petit", "entreprise": "Beta", "email": ""}]
+    regles = deduire(contacts, domaines=lire_domaines(["alpha=alpha.fr"]))
+    appliquer(contacts, regles)
+    assert contacts[1]["mail_probable"] == "paul.martin@alpha.fr" and contacts[1]["fiabilite_mail"] == "par défaut"
+    assert "Beta" not in regles and not contacts[3]["mail_probable"]  # seul indice : une messagerie perso

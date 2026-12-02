@@ -1,0 +1,56 @@
+"""Passerelle : outils d'organisation pour le recrutement et la prospection."""
+import argparse
+import sys
+from pathlib import Path
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="passerelle", description=__doc__)
+    sous = parser.add_subparsers(dest="commande", required=True)
+    p = sous.add_parser("contacts", help="Nettoie, qualifie et organise un fichier de contacts (Excel ou CSV).")
+    p.add_argument("entree", type=Path)
+    p.add_argument("-o", "--sortie", type=Path, help="Classeur produit (défaut : <entree>-passerelle.xlsx)")
+    p.add_argument("-d", "--decisions", type=Path,
+                   help="Classeur Passerelle dont l'onglet « Doublons à valider » contient les décisions à appliquer")
+    p.add_argument("-e", "--entreprise", default="", help="Entreprise à appliquer quand le fichier n'a pas de colonne entreprise")
+    x = sous.add_parser("croiser", help="Complète un classeur Passerelle avec des résultats d'enrichissement (CSV, JSON, Excel).")
+    x.add_argument("classeur", type=Path)
+    x.add_argument("resultats", type=Path)
+    x.add_argument("-s", "--source", required=True, help="Nom et date de la source, ex. « FullEnrich 2026-12-02 »")
+    x.add_argument("-o", "--sortie", type=Path)
+    x.add_argument("-e", "--entreprise", default="")
+    x.add_argument("--sans-ajout", action="store_true", help="Ne pas ajouter les personnes absentes du classeur")
+    e = sous.add_parser("exemple", help="Crée un fichier de contacts fictif pour essayer l'outil.")
+    e.add_argument("sortie", type=Path, nargs="?", default=Path("contacts-fictifs.xlsx"))
+    args = parser.parse_args(argv)
+
+    if args.commande == "exemple":
+        from .exemple import creer
+        creer(args.sortie)
+        print(f"Fichier fictif créé : {args.sortie}")
+        return 0
+
+    if args.commande == "croiser":
+        from .croiser import croiser
+        sortie = args.sortie or args.classeur.with_name(f"{args.classeur.stem}-croise.xlsx")
+        try:
+            controle = croiser(args.classeur, args.resultats, sortie, args.source, args.entreprise, not args.sans_ajout)
+        except (ValueError, FileNotFoundError) as erreur:
+            print(f"Erreur : {erreur}", file=sys.stderr)
+            return 1
+        for point, valeur in controle:
+            print(f"{point} : {valeur}")
+        print(f"\nClasseur produit : {sortie}")
+        return 0
+
+    from .contacts import traiter
+    sortie = args.sortie or args.entree.with_name(f"{args.entree.stem}-passerelle.xlsx")
+    try:
+        controle = traiter(args.entree, sortie, args.entreprise, args.decisions)
+    except (ValueError, FileNotFoundError) as erreur:
+        print(f"Erreur : {erreur}", file=sys.stderr)
+        return 1
+    for point, valeur in controle:
+        print(f"{point} : {valeur}")
+    print(f"\nClasseur produit : {sortie}")
+    return 0

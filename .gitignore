@@ -1,0 +1,17 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# Données réelles : jamais dans le dépôt
+*.xlsx
+*.xls
+*.csv
+donnees/
+dist/

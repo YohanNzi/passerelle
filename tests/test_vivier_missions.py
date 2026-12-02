@@ -92,3 +92,26 @@ def test_chaine_candidats_missions_rapprochement(tmp_path):
     assert lignes[debut + 1][9] == "À étudier"
     matrice = list(wb["Matrice"].iter_rows(values_only=True))
     assert len(matrice) == 3 and matrice[0][1].startswith("AO-12")
+
+
+def test_constats_de_revue(tmp_path, monkeypatch):
+    from passerelle.fiches import nombre
+    from passerelle.rapprochement import _references
+    assert nombre("5 à 8 ans") == 5 and nombre("1 200 €") == 1200 and nombre("550€/j") == 550
+    assert nombre("3,5 ans") == 3.5 and nombre("") is None
+    fiche, ecartees = normaliser_fiche({"nom": "X", "Adresse": "12 rue des Lilas"}, "candidat")
+    assert ecartees == ["Adresse"] and "Lilas" not in str(fiche)
+    idf = evaluer({"competences": [], "localisation": "Paris", "mobilite": "Ile-de-France"},
+                  {"requises": [], "lieu": "Toulouse"})
+    assert "Paris / Toulouse" in idf["justification"]
+    fiches, ajoutees, _ = fusionner([{"prenom": "Anne", "nom": "Dupont", "ref": "C001"}],
+                                    [{"prenom": "Anne", "nom": "Dupont", "email": "anne@x.fr"}], "candidat")
+    assert len(fiches) == 1 and ajoutees == 0 and fiches[0]["email"] == "anne@x.fr"
+    refs = [{"ref": "M001"}, {}, {"ref": ""}, {"ref": "M001"}]
+    _references(refs, "M")
+    assert len({r["ref"] for r in refs}) == 4
+    monkeypatch.chdir(tmp_path)
+    (tmp_path / "a.json").write_text('[{"prenom": "A", "nom": "B"}]', encoding="utf-8")
+    (tmp_path / "b.json").write_text('[{"prenom": "C", "nom": "D"}]', encoding="utf-8")
+    assert main(["candidats", "a.json"]) == 0 and main(["candidats", "b.json"]) == 0
+    assert len(lire(tmp_path / "vivier.xlsx", "candidat")[0]) == 2  # le second passage complète, n'écrase pas

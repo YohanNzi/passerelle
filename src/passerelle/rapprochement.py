@@ -13,15 +13,16 @@ from openpyxl.utils import get_column_letter
 from . import fiches as f_
 from .competences import couvre
 from .normalisation import region
-from .texte import cle
+from .texte import cle, contient
 
 POIDS = {"requises": 55, "souhaitees": 15, "experience": 10, "disponibilite": 10, "tjm": 5, "lieu": 5}
 INCONNU = 0.5  # critère non renseigné : ni bonus ni pénalité complète
 TOLERANCE_DISPO = timedelta(days=7)
 MEILLEURS = 5
-INACTIFS = {"Placé", "Inactif"}
-FERMEES = {"Pourvue", "Perdue", "Abandonnée"}
-MOBILE = ("france", "nationale", "toute la france", "national", "partout", "remote", "teletravail")
+INACTIFS = {"place", "inactif"}  # formes `cle` : « placé » saisi à la main compte aussi
+FERMEES = {"pourvue", "perdue", "abandonnee"}
+# Mobilité nationale : expressions entières, pour qu'« Île-de-France » ne passe pas pour « France ».
+MOBILE = ("toute la france", "france entiere", "nationale", "national", "partout", "full remote")
 
 METHODE = [
     ("À quoi sert ce classeur", "Proposer, pour chaque mission ouverte, les profils du vivier les plus proches, avec "
@@ -96,7 +97,8 @@ def evaluer(c: dict, m: dict) -> dict:
 
     remote = "complet" in cle(m.get("teletravail")) or "full" in cle(m.get("teletravail"))
     r_c, r_m = region(c.get("localisation", "")), region(m.get("lieu", ""))
-    if remote or any(x in cle(c.get("mobilite")) for x in MOBILE):
+    mobilite = cle(c.get("mobilite"))
+    if remote or mobilite == "france" or any(contient(mobilite, x) for x in MOBILE):
         points["lieu"] = 1.0
     elif r_c and r_m:
         points["lieu"] = 1.0 if r_c == r_m else 0.0
@@ -112,18 +114,29 @@ def evaluer(c: dict, m: dict) -> dict:
             "justification": " ; ".join(detail), "a_verifier": ", ".join(a_verifier)}
 
 
+def _references(fiches: list[dict], prefixe: str) -> None:
+    """Une référence unique par fiche : les résultats sont indexés dessus (vide ou en double → renumérotée)."""
+    prises = {str(f["ref"]) for f in fiches if f.get("ref")}  # une réf saisie n'est jamais donnée à une autre fiche
+    vues, n = set(), 0
+    for f in fiches:
+        ref = str(f.get("ref") or "")
+        while not ref or ref in vues or (ref in prises and not f.get("ref")):
+            n += 1
+            ref = f"{prefixe}{n:03d}"
+        f["ref"] = ref
+        vues.add(ref)
+
+
 def _style(feuille, titres, largeurs):
     from .export import _entete
     _entete(feuille, titres, largeurs)
 
 
 def rapprocher(vivier, missions, sortie) -> list[tuple[str, object]]:
-    candidats = [c for c in f_.lire(vivier, "candidat")[0] if c.get("statut") not in INACTIFS]
-    ouvertes = [m for m in f_.lire(missions, "mission")[0] if m.get("statut") not in FERMEES]
-    for i, c in enumerate(candidats, 1):
-        c.setdefault("ref", f"C{i:03d}")
-    for i, m in enumerate(ouvertes, 1):
-        m.setdefault("ref", f"M{i:03d}")
+    candidats = [c for c in f_.lire(vivier, "candidat")[0] if cle(c.get("statut")) not in INACTIFS]
+    ouvertes = [m for m in f_.lire(missions, "mission")[0] if cle(m.get("statut")) not in FERMEES]
+    _references(candidats, "C")
+    _references(ouvertes, "M")
     resultats = {(c["ref"], m["ref"]): evaluer(c, m) for c in candidats for m in ouvertes}
 
     classeur = Workbook()

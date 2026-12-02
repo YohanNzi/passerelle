@@ -62,7 +62,9 @@ def main(argv: list[str] | None = None) -> int:
                 genre = "candidat" if args.commande == "candidats" else "mission"
                 defaut = Path("vivier.xlsx" if genre == "candidat" else "missions.xlsx")
                 sortie = args.sortie or args.existant or defaut
-                controle = traiter_fiches(args.fiches, genre, args.existant, sortie)
+                # Sans -a, un classeur déjà présent à la sortie est complété, jamais écrasé (statuts et notes à la main).
+                existant = args.existant or (sortie if sortie.exists() else None)
+                controle = traiter_fiches(args.fiches, genre, existant, sortie)
         except (ValueError, FileNotFoundError) as erreur:
             print(f"Erreur : {erreur}", file=sys.stderr)
             return 1

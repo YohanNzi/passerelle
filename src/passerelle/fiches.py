@@ -5,6 +5,7 @@ ou en Excel / CSV (un classeur Passerelle déjà produit, ou un export). Une fic
 jamais écrasée : le suivi saisi à la main (statut, notes) est conservé.
 """
 import json
+import re
 from datetime import date
 from pathlib import Path
 
@@ -19,7 +20,8 @@ from .texte import cle, propre
 # Données qui n'ont rien à faire dans un rapprochement (discrimination à l'embauche) : jamais gardées.
 SENSIBLES = {"age", "date de naissance", "date naissance", "naissance", "nationalite", "photo", "sexe", "genre",
              "situation familiale", "enfants", "religion", "handicap", "sante", "origine", "adresse postale",
-             "numero de securite sociale"}
+             "adresse", "domicile", "lieu de naissance", "ne le", "nee le", "numero de securite sociale",
+             "securite sociale", "photo url"}
 
 # (champ, titre de colonne, largeur, synonymes d'en-tête ou de clé JSON)
 CANDIDAT = [
@@ -87,12 +89,9 @@ def nombre(valeur) -> float | None:
     """« 550 € », « 8 ans », « 5+ » → 550, 8, 5 ; None si rien de lisible."""
     if isinstance(valeur, (int, float)):
         return float(valeur)
-    texte = str(valeur or "").replace(" ", "").replace(" ", "").replace(",", ".")
-    chiffres = "".join(ch for ch in texte.split("-")[0] if ch.isdigit() or ch == ".")
-    try:
-        return float(chiffres) if chiffres else None
-    except ValueError:
-        return None
+    texte = re.sub(r"(?<=\d)[\s\u202f\u00a0](?=\d{3}\b)", "", str(valeur or ""))  # « 1 200 » → « 1200 »
+    m = re.search(r"\d+(?:[.,]\d+)?", texte)  # premier nombre : « 5 à 8 ans » → 5
+    return float(m.group().replace(",", ".")) if m else None
 
 
 def _brutes(chemin: Path) -> list[dict]:
@@ -149,32 +148,41 @@ def normaliser(brute: dict, genre: str) -> tuple[dict, list[str]]:
     return fiche, ecartees
 
 
-def _cle_fiche(f: dict, genre: str) -> str:
+def _cles_fiche(f: dict, genre: str) -> list[str]:
+    """Clés qui identifient la fiche, la plus sûre d'abord (mail, puis nom ; référence, puis titre et client)."""
     if genre == "candidat":
-        if f.get("email"):
-            return f["email"].lower()
-        return f"{cle(f.get('prenom'))}|{cle(f.get('nom'))}"
-    if f.get("ref"):
-        return "ref:" + cle(f["ref"])
-    return f"{cle(f.get('titre'))}|{cle(f.get('client'))}"
+        cles = ["mail:" + f["email"].lower()] if f.get("email") else []
+        nom = f"{cle(f.get('prenom'))}|{cle(f.get('nom'))}"
+    else:
+        cles = ["ref:" + cle(f["ref"])] if f.get("ref") else []
+        nom = f"{cle(f.get('titre'))}|{cle(f.get('client'))}"
+    return cles + ([nom] if nom.strip("|") else [])
 
 
 def fusionner(existantes: list[dict], nouvelles: list[dict], genre: str, aujourd_hui: date | None = None):
     """Ajoute ou complète les fiches. Renvoie (fiches, ajoutées, complétées)."""
     aujourd_hui = aujourd_hui or date.today()
-    par_cle = {}
+    fiches, par_cle = [], {}
+
+    def indexer(f):
+        for k in _cles_fiche(f, genre):
+            par_cle.setdefault(k, f)
+
     for f in existantes:
-        par_cle.setdefault(_cle_fiche(f, genre), f)
+        fiches.append(f)
+        indexer(f)
     ajoutees = completees = 0
     for f in nouvelles:
-        k = _cle_fiche(f, genre)
-        if k.strip("|") == "":
+        cles = _cles_fiche(f, genre)
+        if not cles:
             continue
-        cible = par_cle.get(k)
+        cible = next((par_cle[k] for k in cles if k in par_cle), None)
         if cible is None:
-            f.setdefault("statut", STATUTS[genre][0])
+            if not f.get("statut"):
+                f["statut"] = STATUTS[genre][0]
             f["maj"] = aujourd_hui
-            par_cle[k] = f
+            fiches.append(f)
+            indexer(f)
             ajoutees += 1
             continue
         change = False
@@ -189,10 +197,10 @@ def fusionner(existantes: list[dict], nouvelles: list[dict], genre: str, aujourd
             elif valeur not in (None, "") and cible.get(champ) in (None, ""):
                 cible[champ] = valeur
                 change = True
+        indexer(cible)
         if change:
             cible["maj"] = aujourd_hui
             completees += 1
-    fiches = list(par_cle.values())
     prefixe = "C" if genre == "candidat" else "M"
     numeros = [int(f["ref"][1:]) for f in fiches if str(f.get("ref", "")).startswith(prefixe)
                and str(f["ref"])[1:].isdigit()]

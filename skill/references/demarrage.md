@@ -10,7 +10,11 @@ FullEnrich est un complément facultatif.
    conversations Passerelle. Ses instructions servent de mémoire : y coller le bloc « Contexte » ci-dessous.
 3. **FullEnrich** (facultatif, pour la prospection) : Réglages → Connecteurs → FullEnrich, puis connexion à un
    compte FullEnrich. L'essai gratuit donne quelques crédits ; les recherches et aperçus n'en consomment pas.
-4. Proposer un premier essai sans données réelles : `python -m passerelle exemple` (contacts fictifs).
+4. **Outlook** (recommandé, pour les missions et les CV reçus par mail) : Réglages → Connecteurs → Microsoft 365
+   → « Compte professionnel ». Le connecteur est en **lecture seule** et ne voit que ce que l'utilisateur voit.
+   Si la connexion échoue avec une erreur d'autorisation d'administrateur, c'est le service informatique qui doit
+   approuver l'application « M365 MCP Server for Claude » une fois pour l'entreprise.
+5. Proposer un premier essai sans données réelles : `python -m passerelle exemple` (contacts fictifs).
 
 ## Bloc « Contexte » à coller dans les instructions du projet
 Le remplir avec l'utilisateur, en lui posant les questions une par une ; laisser vide ce qu'il ne sait pas encore.

@@ -13,7 +13,7 @@ DIFFERENTES = "Personnes différentes"
 
 
 def traiter(entree, sortie, entreprise: str = "", decisions=None, lignes_en_plus=(), notes=(),
-            contacts_modifies=None, formats_imposes=None) -> list[tuple[str, object]]:
+            contacts_modifies=None, formats_imposes=None, domaines=None) -> list[tuple[str, object]]:
     fichier = contacts_modifies or lire(entree)
     fichier.lignes.extend(lignes_en_plus)
     # Relecture d'un classeur Passerelle : les boîtes génériques sont dans leur propre onglet.
@@ -28,7 +28,7 @@ def traiter(entree, sortie, entreprise: str = "", decisions=None, lignes_en_plus
     lignes_doublons = lignes_a_valider(groupes, precedentes)
     generiques = [c for c in uniques if c.get("generique")]
     contacts = rattacher([qualifier(c) for c in uniques if not c.get("generique")])
-    formats = deduire(contacts) | (formats_imposes or {})
+    formats = deduire(contacts, formats_imposes, domaines)
     mails_probables = appliquer(contacts, formats)
     roles = Counter(f for c in contacts for f in c.get("familles_role", "").split(", ") if f)
     services = Counter(c.get("service_retenu") or "(non déterminé)" for c in contacts)
@@ -41,8 +41,11 @@ def traiter(entree, sortie, entreprise: str = "", decisions=None, lignes_en_plus
         ("Rôles repérés", ", ".join(f"{r} : {n}" for r, n in roles.most_common()) or "aucun"),
         ("Mails invalides (surlignés)", sum(1 for c in contacts if c.get("mail_invalide"))),
         ("Contacts sans mail", sum(1 for c in contacts if not c.get("email"))),
-        ("Formats de mail déduits", resume(formats)),
-        ("Mails probables proposés (à vérifier)", mails_probables),
+        ("Formats de mail par entreprise", resume(formats)),
+        ("Mails probables proposés (à vérifier)",
+         ", ".join(f"{f} : {n}" for f, n in mails_probables.most_common()) or "aucun"),
+        ("Entreprises sans domaine connu (pas de mail probable)",
+         ", ".join(sorted({c["entreprise"] for c in contacts if c.get("entreprise") and c["entreprise"] not in formats})) or "aucune"),
         ("Contacts sans poste", sum(1 for c in contacts if not c.get("poste"))),
         ("Rattachements à vérifier", sum(1 for c in contacts if "vérifier" in c.get("confiance_rattachement", ""))),
         ("Colonnes reconnues", ", ".join(f"{v} → {k}" for k, v in fichier.association.items())),

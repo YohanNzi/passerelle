@@ -209,17 +209,38 @@ def test_format_mail_deduit_des_exemples():
         {"prenom": "Élodie", "nom": "Ferré", "entreprise": "Exemple", "email": ""},
         {"prenom": "Luc", "nom": "Durand", "entreprise": "Autre", "email": ""},
     ]
-    formats = deduire(contacts)
-    assert formats == {"Exemple": {"format": "prenom.nom", "domaine": "exemple.fr", "appuis": 2, "total": 2}}
-    assert appliquer(contacts, formats) == 1
+    regles = deduire(contacts)
+    assert set(regles) == {"Exemple"}  # « Autre » : ni mail connu ni domaine
+    assert regles["Exemple"]["format"] == "prenom.nom" and regles["Exemple"]["fiabilite"] == "déduite"
+    assert appliquer(contacts, regles) == {"déduite": 1}
     assert contacts[2]["mail_probable"] == "elodie.ferre@exemple.fr" and "2/2" in contacts[2]["format_mail"]
-    assert contacts[0]["mail_probable"] == "" and contacts[3]["mail_probable"] == ""  # mail connu / pas d'exemple
+    assert contacts[0]["fiabilite_mail"] == "connu" and not contacts[0]["mail_probable"]
+    assert not contacts[3]["mail_probable"]
 
 
-def test_format_mail_ambigu_non_deduit():
-    from passerelle.formats_mail import deduire
-    # « Jo » : « 2 lettres du prénom + nom » et « prénom + nom » donnent la même adresse.
-    assert deduire([{"prenom": "Jo", "nom": "Blanc", "entreprise": "E", "email": "joblanc@e.fr"}]) == {}
+def test_format_mail_ambigu_garde_les_deux_pistes():
+    from passerelle.formats_mail import appliquer, deduire
+    # « Jo » : « prénom + nom » et « 2 lettres du prénom + nom » donnent la même adresse.
+    contacts = [{"prenom": "Jo", "nom": "Blanc", "entreprise": "E", "email": "joblanc@e.fr"},
+                {"prenom": "Anne", "nom": "Dupont", "entreprise": "E", "email": ""}]
+    regles = deduire(contacts)
+    assert regles["E"]["fiabilite"] == "ambiguë"
+    appliquer(contacts, regles)
+    assert contacts[1]["mail_probable"] == "annedupont@e.fr" and contacts[1]["autres_pistes"] == "andupont@e.fr"
+
+
+def test_format_par_defaut_avec_le_domaine_du_site_ou_indique():
+    from passerelle.formats_mail import appliquer, deduire, domaine_propre
+    assert domaine_propre("https://www.exemple.fr/contact?x=1") == "exemple.fr"
+    assert domaine_propre("pas un domaine") == ""
+    contacts = [{"prenom": "Anne", "nom": "Dupont", "entreprise": "A", "domaine": "https://www.a-site.fr"},
+                {"prenom": "Paul", "nom": "Martin", "entreprise": "B"}]
+    regles = deduire(contacts, domaines={"B": "b-groupe.com"})
+    appliquer(contacts, regles)
+    assert contacts[0]["mail_probable"] == "anne.dupont@a-site.fr" and contacts[0]["fiabilite_mail"] == "par défaut"
+    assert contacts[0]["autres_pistes"] == "adupont@a-site.fr ; a.dupont@a-site.fr ; annedupont@a-site.fr"
+    assert "domaine du site" in contacts[0]["format_mail"]
+    assert contacts[1]["mail_probable"] == "paul.martin@b-groupe.com" and "domaine indiqué" in contacts[1]["format_mail"]
 
 
 def test_mail_probable_dans_le_classeur(tmp_path):
@@ -267,3 +288,20 @@ def test_format_mail_impose_avec_sa_source(tmp_path):
     assert "nom composé" in par["Le Gall"]["Format de mail"] and "nom composé" not in par["Dupont"]["Format de mail"]
     assert not par["Martin"]["Mail probable"]
     assert main(["contacts", str(source), "-o", str(sortie), "-f", "Exemple SA=inconnu@groupe.fr"]) == 2
+
+
+def test_colonne_domaine_et_option_D_dans_le_classeur(tmp_path):
+    source, sortie, relance = tmp_path / "s.csv", tmp_path / "o.xlsx", tmp_path / "r.xlsx"
+    source.write_text("Prénom,Nom,Société,Site web\nAnne,Dupont,Alpha,https://alpha.example\n"
+                      "Paul,Martin,Beta,\nLuc,Durand,Gamma,\n", encoding="utf-8")
+    assert main(["contacts", str(source), "-o", str(sortie), "-D", "Beta=beta.example"]) == 0
+    main(["contacts", str(sortie), "-o", str(relance), "-D", "Beta=beta.example"])
+    for chemin in (sortie, relance):
+        wb = load_workbook(chemin)
+        lignes = list(wb["Contacts"].iter_rows(values_only=True))
+        par = {r[lignes[0].index("Nom")]: dict(zip(lignes[0], r)) for r in lignes[1:]}
+        assert par["Dupont"]["Mail probable"] == "anne.dupont@alpha.example"
+        assert par["Martin"]["Mail probable"] == "paul.martin@beta.example"
+        assert not par["Durand"]["Mail probable"]
+        controle = dict(wb["Contrôle"].iter_rows(min_row=2, values_only=True))
+        assert controle["Entreprises sans domaine connu (pas de mail probable)"] == "Gamma"

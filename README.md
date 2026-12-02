@@ -40,18 +40,24 @@ Chaque valeur déduite porte sa source (« fichier », « déduit du poste », �
 son niveau de confiance. Le rattachement est une **hypothèse** tirée du service et du niveau hiérarchique
 lus dans l'intitulé du poste : à confirmer avant de s'en servir dans un message.
 
-### Mails probables : économiser les crédits d'enrichissement
-Dès qu'une entreprise a quelques mails connus (dans le fichier ou ajoutés par `passerelle croiser`), Passerelle
-cherche la règle qui les explique (`prenom.nom`, `pnom`, `pr+nom` pour deux lettres du prénom, `nom.prenom`…) et
-propose une adresse pour les autres contacts de l'entreprise, dans la colonne **Mail probable**. La colonne
-**Format de mail** indique la règle et le nombre de mails qui l'appuient. Si deux règles expliquent aussi bien les
-exemples, rien n'est proposé. Ces adresses ne sont pas vérifiées : la colonne Email n'est jamais remplie par déduction.
-Quand le format vient d'ailleurs (un outil comme Hunter, une signature de mail), l'imposer avec sa source :
-`passerelle contacts fichier.xlsx -f "Exemple SA=prenom.nom@exemple.fr" --source-format "Hunter 2026-12-02, non vérifié"`
-(option répétable, aussi disponible sur `croiser`). Le format imposé l'emporte sur la déduction et sa source est
-reprise dans la colonne Format de mail. Les noms composés ou à particule sont signalés « à vérifier ».
-En pratique : enrichir deux ou trois contacts par entreprise suffit, en choisissant des noms simples (sans
-particule ni tiret) pour que la règle soit sans ambiguïté.
+### Mails probables : une piste pour chaque contact, sans dépenser de crédits
+Passerelle propose une adresse à chaque contact sans mail, dans la colonne **Mail probable**, à partir du domaine
+et du format de son entreprise, pris du plus fiable au moins fiable :
+
+| | Source | Fiabilité affichée |
+|---|---|---|
+| Format | imposé avec `-f "Entreprise=prenom.nom@exemple.fr" --source-format "…"` | indiquée |
+| | déduit des mails connus de l'entreprise (fichier ou `croiser`) | déduite, ou ambiguë si plusieurs règles collent |
+| | à défaut, `prenom.nom`, le plus courant | par défaut |
+| Domaine | celui des mails connus, sinon `-D "Entreprise=exemple.fr"`, sinon la colonne Domaine / Site web | précisé dans Format de mail |
+
+- **Autres pistes** : quand le format est « par défaut » ou « ambiguë », les variantes suivantes (`pnom`, `p.nom`…).
+- **Format de mail** : la règle appliquée et son origine. Les noms composés ou à particule sont signalés « à vérifier ».
+- L'onglet Contrôle liste les entreprises sans domaine connu, qui n'ont donc pas de mail probable.
+- Ces adresses ne sont jamais vérifiées et la colonne Email n'est jamais remplie par déduction. Le domaine du site web
+  peut différer de celui des mails (un groupe et ses filiales, par exemple).
+- Pour fiabiliser à moindre coût : enrichir deux ou trois contacts par entreprise, de préférence avec un nom simple,
+  puis `croiser` : le format passe de « par défaut » à « déduite ».
 
 ### Règles à ajuster
 Dans `src/passerelle/fonctions.py` : mots-clés des services et des niveaux, points de priorité

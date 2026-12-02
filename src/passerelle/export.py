@@ -20,7 +20,7 @@ COLONNES = [
     ("Source service", "source_service", 16), ("Niveau", "niveau", 18), ("Équipe", "equipe", 16),
     ("Région", "region", 22), ("Source région", "source_region", 22), ("Homonyme", "homonyme", 14),
     ("Rattachement probable", "rattachement", 26),
-    ("Confiance rattachement", "confiance_rattachement", 30), ("Source poste", "source_poste", 18), ("Origine du contact", "origine", 18), ("Email", "email", 28), ("Mail probable", "mail_probable", 28), ("Format de mail", "format_mail", 30), ("Téléphone", "telephone", 15),
+    ("Confiance rattachement", "confiance_rattachement", 30), ("Source poste", "source_poste", 18), ("Origine du contact", "origine", 18), ("Email", "email", 28), ("Mail probable", "mail_probable", 28), ("Fiabilité du mail", "fiabilite_mail", 13), ("Autres pistes", "autres_pistes", 40), ("Format de mail", "format_mail", 30), ("Domaine", "domaine", 20), ("Téléphone", "telephone", 15),
     ("LinkedIn", "linkedin", 30), ("Recherche LinkedIn", None, 12), ("Recherche web", None, 12),
     ("Statut", "statut", 14), ("Date de contact", "date_contact", 14), ("Relance prévue", "relance", 14),
     ("Notes", "notes", 30),

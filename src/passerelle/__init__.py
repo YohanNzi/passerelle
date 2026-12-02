@@ -23,6 +23,8 @@ def main(argv: list[str] | None = None) -> int:
     for commande in (p, x):
         commande.add_argument("-f", "--format-mail", action="append", default=[], metavar="ENTREPRISE=FORMAT@DOMAINE",
                               help="Format de mail à appliquer, ex. « Exemple SA=prenom.nom@exemple.fr » (répétable)")
+        commande.add_argument("-D", "--domaine", action="append", default=[], metavar="ENTREPRISE=DOMAINE",
+                              help="Domaine des adresses d'une entreprise, ex. « Exemple SA=exemple.fr » (répétable)")
         commande.add_argument("--source-format", default="format indiqué à la main, non vérifié",
                               help="Origine du format imposé, reprise dans la colonne « Format de mail »")
     e = sous.add_parser("exemple", help="Crée un fichier de contacts fictif pour essayer l'outil.")
@@ -35,9 +37,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Fichier fictif créé : {args.sortie}")
         return 0
 
-    from .formats_mail import lire_imposes
+    from .formats_mail import lire_domaines, lire_imposes
     try:
         imposes = lire_imposes(args.format_mail, args.source_format)
+        domaines = lire_domaines(args.domaine)
     except ValueError as erreur:
         print(f"Erreur : {erreur}", file=sys.stderr)
         return 2
@@ -47,7 +50,7 @@ def main(argv: list[str] | None = None) -> int:
         sortie = args.sortie or args.classeur.with_name(f"{args.classeur.stem}-croise.xlsx")
         try:
             controle = croiser(args.classeur, args.resultats, sortie, args.source, args.entreprise, not args.sans_ajout,
-                              imposes)
+                              imposes, domaines)
         except (ValueError, FileNotFoundError) as erreur:
             print(f"Erreur : {erreur}", file=sys.stderr)
             return 1
@@ -59,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
     from .contacts import traiter
     sortie = args.sortie or args.entree.with_name(f"{args.entree.stem}-passerelle.xlsx")
     try:
-        controle = traiter(args.entree, sortie, args.entreprise, args.decisions, formats_imposes=imposes)
+        controle = traiter(args.entree, sortie, args.entreprise, args.decisions, formats_imposes=imposes, domaines=domaines)
     except (ValueError, FileNotFoundError) as erreur:
         print(f"Erreur : {erreur}", file=sys.stderr)
         return 1

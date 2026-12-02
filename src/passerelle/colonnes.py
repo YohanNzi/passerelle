@@ -22,6 +22,8 @@ SYNONYMES = {
     "origine": ["origine du contact", "origine"],
     "seniorite": ["seniority", "seniorite", "niveau de seniorite"],
     "telephone": ["telephone", "phone", "tel", "mobile", "portable"],
+    "domaine": ["domaine", "domain", "domaine mail", "domaine entreprise", "company domain", "site web", "website",
+                "company website", "url site", "employment current company domain", "employment current company website"],
     "linkedin": ["linkedin", "url linkedin", "profil linkedin", "linkedin url", "linkedin profile", "profile url", "url"],
 }
 
@@ -30,7 +32,7 @@ _INDEX = {cle(s): champ for champ, liste in SYNONYMES.items() for s in liste}
 # Colonnes calculées par Passerelle : ignorées quand on relit un classeur qu'il a produit.
 CALCULEES = {cle(t) for t in ["Priorité", "Raison", "Famille de rôle", "Niveau", "Source région",
                                   "Rattachement probable", "Confiance rattachement", "Recherche LinkedIn",
-                                  "Recherche web", "Homonyme", "Mail probable", "Format de mail"]}
+                                  "Recherche web", "Homonyme", "Mail probable", "Format de mail", "Fiabilité du mail", "Autres pistes"]}
 
 
 def champ_pour(entete) -> str | None:

@@ -1,30 +1,34 @@
-"""Déduction du format des adresses mail d'une entreprise à partir de quelques mails connus.
+"""Mail probable : deviner l'adresse d'un contact à partir du domaine et du format de son entreprise.
 
-Quelques mails vérifiés (fichier ou enrichissement) suffisent souvent à repérer la règle
-de l'entreprise (« prenom.nom », « 2 lettres du prénom + nom »…). Les adresses produites
-sont des hypothèses : elles vont dans une colonne à part et ne remplacent jamais un mail connu.
+Pour chaque entreprise, du plus fiable au moins fiable :
+- domaine : celui des mails connus, sinon celui indiqué (option -D), sinon celui du site web (colonne Domaine) ;
+- format : imposé avec sa source, sinon déduit des mails connus, sinon le plus courant (prenom.nom).
+Les adresses produites sont des pistes : elles vont dans une colonne à part, avec leur fiabilité,
+et ne remplacent jamais un mail connu.
 """
 import re
 from collections import Counter
 
 from .texte import sans_accents
 
-# Nom lisible → construction à partir du prénom (p) et du nom (n) déjà nettoyés.
+# Du plus courant au plus rare dans les entreprises françaises : sert de format par défaut et à départager.
 FORMATS = {
     "prenom.nom": lambda p, n: f"{p}.{n}",
-    "p.nom": lambda p, n: f"{p[0]}.{n}",
     "pnom": lambda p, n: f"{p[0]}{n}",
-    "pr+nom": lambda p, n: f"{p[:2]}{n}",
+    "p.nom": lambda p, n: f"{p[0]}.{n}",
     "prenomnom": lambda p, n: f"{p}{n}",
+    "nom.prenom": lambda p, n: f"{n}.{p}",
     "prenom_nom": lambda p, n: f"{p}_{n}",
     "prenom-nom": lambda p, n: f"{p}-{n}",
-    "nom.prenom": lambda p, n: f"{n}.{p}",
-    "nomprenom": lambda p, n: f"{n}{p}",
-    "nom.p": lambda p, n: f"{n}.{p[0]}",
-    "nomp": lambda p, n: f"{n}{p[0]}",
-    "prenom": lambda p, n: p,
     "nom": lambda p, n: n,
+    "nomp": lambda p, n: f"{n}{p[0]}",
+    "nom.p": lambda p, n: f"{n}.{p[0]}",
+    "pr+nom": lambda p, n: f"{p[:2]}{n}",
+    "nomprenom": lambda p, n: f"{n}{p}",
+    "prenom": lambda p, n: p,
 }
+ORDRE = list(FORMATS)
+AUTRES_PISTES = 3
 
 
 def _variantes(texte: str) -> list[str]:
@@ -34,67 +38,118 @@ def _variantes(texte: str) -> list[str]:
     return list(dict.fromkeys([t, t.replace("-", "")])) if len(t.replace("-", "")) >= 2 else []
 
 
+def domaine_propre(valeur: str) -> str:
+    """« https://www.exemple.fr/contact » ou « contact@exemple.fr » → « exemple.fr »."""
+    d = (valeur or "").strip().lower().split("@")[-1]
+    d = re.sub(r"^[a-z]+://", "", d).split("/")[0].split("?")[0]
+    d = re.sub(r"^www\d?\.", "", d)
+    return d if re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", d) else ""
+
+
 def formats_correspondants(prenom: str, nom: str, partie_locale: str) -> set[str]:
     return {nom_f for nom_f, f in FORMATS.items()
             for p in _variantes(prenom) for n in _variantes(nom) if f(p, n) == partie_locale}
 
 
-def deduire(contacts: list[dict]) -> dict[str, dict]:
-    """Par entreprise : format retenu, domaine, nombre de mails qui l'appuient. Rien si c'est ambigu."""
-    par_entreprise: dict[str, list[dict]] = {}
-    for c in contacts:
-        if c.get("email") and not c.get("mail_invalide") and c.get("entreprise"):
-            par_entreprise.setdefault(c["entreprise"], []).append(c)
-    resultats = {}
-    for entreprise, connus in par_entreprise.items():
-        domaine, _ = Counter(c["email"].split("@")[1] for c in connus).most_common(1)[0]
-        sur_domaine = [c for c in connus if c["email"].endswith("@" + domaine)]
-        votes = Counter(f for c in sur_domaine
-                        for f in formats_correspondants(c.get("prenom", ""), c.get("nom", ""), c["email"].split("@")[0]))
-        classes = votes.most_common()
-        if not classes:
-            continue
-        meilleur, appuis = classes[0]
-        if len(classes) > 1 and classes[1][1] == appuis:  # deux règles expliquent autant les exemples
-            continue
-        resultats[entreprise] = {"format": meilleur, "domaine": domaine, "appuis": appuis, "total": len(sur_domaine)}
-    return resultats
+def _lire_paires(valeurs: list[str], quoi: str) -> list[tuple[str, str]]:
+    paires = []
+    for v in valeurs or []:
+        entreprise, _, valeur = v.rpartition("=")
+        if not entreprise.strip() or not valeur.strip():
+            raise ValueError(f"{quoi} illisible : « {v} ». Attendu : Entreprise=valeur.")
+        paires.append((entreprise.strip(), valeur.strip()))
+    return paires
 
 
 def lire_imposes(valeurs: list[str], source: str) -> dict[str, dict]:
-    """« Entreprise=prenom.nom@domaine.fr » → règle imposée, qui l'emporte sur la déduction."""
+    """« Entreprise=prenom.nom@domaine.fr » → format imposé, qui l'emporte sur la déduction."""
     imposes = {}
-    for v in valeurs or []:
-        entreprise, _, regle = v.rpartition("=")
+    for entreprise, regle in _lire_paires(valeurs, "Format de mail"):
         fmt, _, domaine = regle.partition("@")
-        if not entreprise.strip() or fmt not in FORMATS or "." not in domaine:
-            raise ValueError(f"Format de mail illisible : « {v} ». Attendu : Entreprise=format@domaine, "
+        if fmt not in FORMATS or not domaine_propre(domaine):
+            raise ValueError(f"Format de mail illisible : « {entreprise}={regle} ». Attendu : Entreprise=format@domaine, "
                              f"avec un format parmi {', '.join(FORMATS)}.")
-        imposes[entreprise.strip()] = {"format": fmt, "domaine": domaine.strip().lower(), "source": source}
+        imposes[entreprise] = {"format": fmt, "domaine": domaine_propre(domaine), "source": source}
     return imposes
 
 
-def appliquer(contacts: list[dict], formats: dict[str, dict]) -> int:
-    """Remplit « mail probable » pour les contacts sans mail. Renvoie le nombre d'adresses proposées."""
-    proposes = 0
+def lire_domaines(valeurs: list[str]) -> dict[str, str]:
+    """« Entreprise=exemple.fr » → domaine des adresses de l'entreprise."""
+    domaines = {}
+    for entreprise, domaine in _lire_paires(valeurs, "Domaine"):
+        if not domaine_propre(domaine):
+            raise ValueError(f"Domaine illisible : « {entreprise}={domaine} ».")
+        domaines[entreprise] = domaine_propre(domaine)
+    return domaines
+
+
+def deduire(contacts: list[dict], imposes: dict | None = None, domaines: dict | None = None) -> dict[str, dict]:
+    """Par entreprise : format, domaine, fiabilité et origine de la règle."""
+    imposes, domaines = imposes or {}, domaines or {}
+    par_entreprise: dict[str, list[dict]] = {}
     for c in contacts:
-        regle = formats.get(c.get("entreprise", ""))
-        c["mail_probable"], c["format_mail"] = "", ""
-        if not regle or c.get("email"):
+        if c.get("entreprise"):
+            par_entreprise.setdefault(c["entreprise"], []).append(c)
+    regles = {}
+    for entreprise, membres in par_entreprise.items():
+        if entreprise in imposes:
+            regles[entreprise] = {**imposes[entreprise], "fiabilite": "indiquée", "autres": []}
+            continue
+        connus = [c for c in membres if c.get("email") and not c.get("mail_invalide")]
+        if connus:
+            domaine = Counter(c["email"].split("@")[1] for c in connus).most_common(1)[0][0]
+            origine_domaine = "domaine des mails connus"
+        elif entreprise in domaines:
+            domaine, origine_domaine = domaines[entreprise], "domaine indiqué"
+        else:
+            sites = Counter(d for d in (domaine_propre(c.get("domaine", "")) for c in membres) if d)
+            if not sites:
+                continue
+            domaine, origine_domaine = sites.most_common(1)[0][0], "domaine du site, peut différer de celui des mails"
+        sur_domaine = [c for c in connus if c["email"].endswith("@" + domaine)]
+        votes = Counter(f for c in sur_domaine
+                        for f in formats_correspondants(c.get("prenom", ""), c.get("nom", ""), c["email"].split("@")[0]))
+        if votes:
+            maxi = max(votes.values())
+            ex_aequo = sorted((f for f, n in votes.items() if n == maxi), key=ORDRE.index)
+            fmt = ex_aequo[0]
+            if len(ex_aequo) == 1:
+                fiabilite, autres = "déduite", []
+                origine = f"déduit de {maxi}/{len(sur_domaine)} mails connus"
+            else:
+                fiabilite, autres = "ambiguë", ex_aequo[1:]
+                origine = f"{len(ex_aequo)} formats expliquent les mails connus"
+        else:
+            fmt, fiabilite = ORDRE[0], "par défaut"
+            autres = ORDRE[1:1 + AUTRES_PISTES]
+            origine = "format le plus courant, aucun mail connu pour le confirmer"
+        regles[entreprise] = {"format": fmt, "domaine": domaine, "fiabilite": fiabilite, "autres": autres,
+                              "source": f"{origine} ; {origine_domaine}"}
+    return regles
+
+
+def appliquer(contacts: list[dict], regles: dict[str, dict]) -> Counter:
+    """Remplit mail probable, fiabilité, format et autres pistes. Renvoie le nombre d'adresses par fiabilité."""
+    compte = Counter()
+    for c in contacts:
+        c["mail_probable"] = c["format_mail"] = c["autres_pistes"] = ""
+        c["fiabilite_mail"] = "connu" if c.get("email") and not c.get("mail_invalide") else ""
+        regle = regles.get(c.get("entreprise", ""))
+        if c["fiabilite_mail"] or not regle:
             continue
         prenoms, noms = _variantes(c.get("prenom", "")), _variantes(c.get("nom", ""))
         if not prenoms or not noms:
             continue
-        locale = FORMATS[regle["format"]](prenoms[0], noms[0])
-        c["mail_probable"] = f"{locale}@{regle['domaine']}"
-        brut = f"{c.get('prenom', '')}|{c.get('nom', '')}".strip()
-        compose = " ; nom composé, à vérifier" if re.search(r"[\s'’-]", brut) else ""
-        origine = regle.get("source") or f"déduit de {regle['appuis']}/{regle['total']} mails connus"
-        c["format_mail"] = f"{regle['format']}@{regle['domaine']} ({origine}{compose})"
-        proposes += 1
-    return proposes
+        p, n, d = prenoms[0], noms[0], regle["domaine"]
+        c["mail_probable"] = f"{FORMATS[regle['format']](p, n)}@{d}"
+        c["fiabilite_mail"] = regle["fiabilite"]
+        compose = re.search(r"[\s'’-]", f"{c.get('prenom', '')}|{c.get('nom', '')}")
+        c["format_mail"] = f"{regle['format']}@{d} ({regle['source']}{' ; nom composé, à vérifier' if compose else ''})"
+        pistes = [f"{FORMATS[f](p, n)}@{d}" for f in regle["autres"]]
+        c["autres_pistes"] = " ; ".join(x for x in dict.fromkeys(pistes) if x != c["mail_probable"])
+        compte[regle["fiabilite"]] += 1
+    return compte
 
 
-def resume(formats: dict[str, dict]) -> str:
-    return ", ".join(f"{e} : {r['format']}@{r['domaine']} ({r.get('source') or str(r['appuis']) + '/' + str(r['total'])})"
-                     for e, r in sorted(formats.items())) or "aucun"
+def resume(regles: dict[str, dict]) -> str:
+    return ", ".join(f"{e} : {r['format']}@{r['domaine']} ({r['fiabilite']})" for e, r in sorted(regles.items())) or "aucun"

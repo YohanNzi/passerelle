@@ -21,10 +21,13 @@ le dossier `scripts/` : `cd scripts && python -m passerelle ...`. Si `openpyxl` 
      avec le coût annoncé avant.
    - Enregistrer les résultats en JSON ou CSV (prénom, nom, poste, fonction, localisation, LinkedIn),
      puis : `python -m passerelle croiser <sortie>.xlsx <resultats>.json -s "FullEnrich <AAAA-MM-JJ>" -e "<entreprise>" -o <final>.xlsx`
-   - **Économiser les crédits** : ne révéler le mail que de deux ou trois contacts par entreprise (les plus
-     prioritaires, de préférence avec un nom simple), puis `croiser` : Passerelle déduit le format de mail de
-     l'entreprise et propose une adresse probable aux autres (colonnes « Mail probable » et « Format de mail »).
-     Présenter ces adresses comme non vérifiées.
+   - **Mails probables, sans crédits** : Passerelle propose une adresse à chaque contact dès qu'il connaît le domaine
+     de son entreprise. Récupérer ce domaine avec `search_companies` (gratuit) et le passer avec
+     `-D "<entreprise>=<domaine>"`. Le format est alors `prenom.nom` « par défaut », avec d'autres pistes.
+   - **Fiabiliser à moindre coût** : avec l'accord de l'utilisateur, ne révéler le mail que de deux ou trois contacts
+     par entreprise (prioritaires, nom simple), puis `croiser` : le format devient « déduite » pour toute l'entreprise.
+     Un format connu d'ailleurs (Hunter, signature de mail) s'impose avec `-f` et `--source-format`.
+   - Toujours présenter ces adresses comme des pistes non vérifiées, avec leur fiabilité.
 3. **Rendre le classeur** et dire ce qui a changé : contacts complétés, ajoutés, homonymes non attribués,
    nouveaux contacts en tête de priorité.
 

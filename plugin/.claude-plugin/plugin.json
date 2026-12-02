@@ -1,0 +1,7 @@
+{
+  "name": "passerelle",
+  "displayName": "Passerelle",
+  "version": "0.3.0",
+  "description": "Prospection, dossiers de compétences, vivier, missions et rapprochement pour un business manager d'ESN : classeurs Excel et dossiers Word, rien n'est envoyé.",
+  "license": "MIT"
+}

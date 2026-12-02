@@ -16,6 +16,10 @@ FullEnrich est un complément facultatif.
    approuver l'application « M365 MCP Server for Claude » une fois pour l'entreprise.
 5. Proposer un premier essai sans données réelles : `python -m passerelle exemple` (contacts fictifs).
 
+## Commandes du plugin
+Si Passerelle est installé en plugin : `/passerelle:nouveaux-cv`, `/passerelle:missions`, `/passerelle:rapprocher`,
+`/passerelle:prospecter <entreprise>`. Les rappeler à la première conversation.
+
 ## Bloc « Contexte » à coller dans les instructions du projet
 Le remplir avec l'utilisateur, en lui posant les questions une par une ; laisser vide ce qu'il ne sait pas encore.
 ```

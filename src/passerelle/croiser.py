@@ -19,7 +19,7 @@ def _cle_personne(d: dict) -> str:
 
 
 def croiser(classeur, resultats, sortie, source: str, entreprise: str = "", ajouter_absents: bool = True, formats_imposes=None,
-            domaines=None):
+            domaines=None, modeles=None):
     contacts = lire(classeur)
     trouves = lire(resultats).lignes
     index: dict[str, list[dict]] = {}
@@ -64,4 +64,4 @@ def croiser(classeur, resultats, sortie, source: str, entreprise: str = "", ajou
     ]
     # On repasse par la chaîne complète : service, niveau, priorité et rattachement se recalculent.
     return traiter(classeur, sortie, entreprise, lignes_en_plus=ajoutes, notes=notes, contacts_modifies=contacts,
-                   formats_imposes=formats_imposes, domaines=domaines)
+                   formats_imposes=formats_imposes, domaines=domaines, modeles=modeles)

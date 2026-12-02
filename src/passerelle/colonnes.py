@@ -32,7 +32,8 @@ _INDEX = {cle(s): champ for champ, liste in SYNONYMES.items() for s in liste}
 # Colonnes calculées par Passerelle : ignorées quand on relit un classeur qu'il a produit.
 CALCULEES = {cle(t) for t in ["Priorité", "Raison", "Famille de rôle", "Niveau", "Source région",
                                   "Rattachement probable", "Confiance rattachement", "Recherche LinkedIn",
-                                  "Recherche web", "Homonyme", "Mail probable", "Format de mail", "Fiabilité du mail", "Autres pistes"]}
+                                  "Recherche web", "Homonyme", "Mail probable", "Format de mail", "Fiabilité du mail", "Autres pistes",
+                                  "Modèle", "Objet", "Message mail", "Note LinkedIn"]}
 
 
 def champ_pour(entete) -> str | None:

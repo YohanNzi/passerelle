@@ -28,6 +28,13 @@ le dossier `scripts/` : `cd scripts && python -m passerelle ...`. Si `openpyxl` 
      par entreprise (prioritaires, nom simple), puis `croiser` : le format devient « déduite » pour toute l'entreprise.
      Un format connu d'ailleurs (Hunter, signature de mail) s'impose avec `-f` et `--source-format`.
    - Toujours présenter ces adresses comme des pistes non vérifiées, avec leur fiabilité.
+   - **Organigramme d'une entreprise** : si la skill `full-org` du plugin FullEnrich est disponible et que
+     l'utilisateur veut voir la structure d'une équipe ou savoir à qui parler, l'utiliser (aperçus gratuits) pour
+     produire le diagramme et les recommandations, puis enregistrer les personnes retenues en JSON et les ajouter
+     au classeur avec `croiser`. Ne rien exporter ni enrichir sans accord, coût annoncé avant.
+   - **Messages** : chaque contact a un brouillon (mail et note LinkedIn) selon son profil. Si l'expéditeur n'est pas
+     renseigné (onglet Contrôle), proposer `python -m passerelle modeles mes-modeles.toml`, le remplir avec
+     l'utilisateur (nom, fonction, société, téléphone), puis relancer avec `--modeles mes-modeles.toml`.
 3. **Rendre le classeur** et dire ce qui a changé : contacts complétés, ajoutés, homonymes non attribués,
    nouveaux contacts en tête de priorité.
 
@@ -39,6 +46,12 @@ le dossier `scripts/` : `cd scripts && python -m passerelle ...`. Si `openpyxl` 
 - Service, niveau, région et rattachement « déduits » sont des hypothèses : le dire en présentant le résultat.
 - Doublons : la fusion par nom peut réunir des homonymes. Renvoyer vers l'onglet « Doublons à valider » ;
   après validation : `python -m passerelle contacts <fichier d'origine> -d <classeur validé> -o <sortie>.xlsx`.
+
+## Envoyer et suivre
+- L'onglet Publipostage sert au publipostage Word → Outlook, que l'utilisateur lance lui-même : un envoi par
+  modèle et par lot de 50, en commençant par les adresses les plus fiables, un lot par jour au plus.
+- Après l'envoi, il passe le Statut à « Contacté » avec la date. Relancer Passerelle : la relance est fixée à J+7
+  et l'onglet « À relancer » liste celles qui sont dues. Proposer chaque semaine de regarder cet onglet.
 
 ## Relancer après une saisie à la main
 Si l'utilisateur a complété des postes, statuts ou notes dans le classeur : `python -m passerelle contacts <classeur> -o <nouveau>.xlsx`.

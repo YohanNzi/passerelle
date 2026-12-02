@@ -23,8 +23,16 @@ COLONNES = [
     ("Confiance rattachement", "confiance_rattachement", 30), ("Source poste", "source_poste", 18), ("Origine du contact", "origine", 18), ("Email", "email", 28), ("Mail probable", "mail_probable", 28), ("Fiabilité du mail", "fiabilite_mail", 13), ("Autres pistes", "autres_pistes", 40), ("Format de mail", "format_mail", 30), ("Domaine", "domaine", 20), ("Téléphone", "telephone", 15),
     ("LinkedIn", "linkedin", 30), ("Recherche LinkedIn", None, 12), ("Recherche web", None, 12),
     ("Statut", "statut", 14), ("Date de contact", "date_contact", 14), ("Relance prévue", "relance", 14),
-    ("Notes", "notes", 30),
+    ("Notes", "notes", 30), ("Modèle", "modele_message", 12), ("Objet", "objet", 36),
+    ("Message mail", "message_mail", 60), ("Note LinkedIn", "note_linkedin", 50),
 ]
+COLONNES_PUBLIPOSTAGE = [("Modèle", 12), ("Lot", 6), ("Priorité", 9), ("Fiabilité du mail", 13), ("Prénom", 14), ("Nom", 16),
+                         ("Entreprise", 18), ("Poste", 30), ("Adresse", 32), ("Objet", 40), ("Message", 80)]
+COLONNES_RELANCES = [("Relance prévue", "relance", 14), ("Priorité", "priorite", 9), ("Prénom", "prenom", 14),
+                     ("Nom", "nom", 16), ("Entreprise", "entreprise", 18), ("Poste", "poste", 30),
+                     ("Statut", "statut", 14), ("Date de contact", "date_contact", 14), ("Email", "email", 28),
+                     ("Mail probable", "mail_probable", 28), ("Notes", "notes", 40)]
+FORMAT_DATE = "DD/MM/YYYY"
 LIEN = Font(color="0563C1", underline="single")
 ENTETE = Font(bold=True, color="FFFFFF")
 
@@ -53,7 +61,7 @@ def _entete(feuille, titres, largeurs):
 
 
 def ecrire(contacts: list[dict], controle: list[tuple[str, object]], chemin, generiques: list[dict] = (),
-           doublons: list[dict] = ()) -> None:
+           doublons: list[dict] = (), envois: list[dict] = (), relances: list[dict] = ()) -> None:
     classeur = Workbook()
     feuille = classeur.active
     feuille.title = "Contacts"
@@ -73,12 +81,28 @@ def ecrire(contacts: list[dict], controle: list[tuple[str, object]], chemin, gen
                 cellule.hyperlink, cellule.font = url, LIEN
         if c.get("mail_invalide"):
             feuille.cell(row=n, column=i_email).fill = ALERTE
+        for titre in ("Date de contact", "Relance prévue"):
+            feuille.cell(row=n, column=[t for t, _, _ in COLONNES].index(titre) + 1).number_format = FORMAT_DATE
     if tries:
         lettre = get_column_letter(i_statut)
         validation = DataValidation(type="list", formula1='"' + ",".join(STATUTS) + '"', allow_blank=True)
         feuille.add_data_validation(validation)
         validation.add(f"{lettre}2:{lettre}{len(tries) + 1}")
         feuille.auto_filter.ref = feuille.dimensions
+
+    pub = classeur.create_sheet("Publipostage")
+    _entete(pub, [t for t, _ in COLONNES_PUBLIPOSTAGE], [w for _, w in COLONNES_PUBLIPOSTAGE])
+    for ligne in envois:
+        pub.append([ligne.get(t, "") for t, _ in COLONNES_PUBLIPOSTAGE])
+    if envois:
+        pub.auto_filter.ref = pub.dimensions
+
+    rel = classeur.create_sheet("À relancer")
+    _entete(rel, [t for t, _, _ in COLONNES_RELANCES], [w for _, _, w in COLONNES_RELANCES])
+    for c in relances:
+        rel.append([c.get(champ, "") for _, champ, _ in COLONNES_RELANCES])
+        for col in (1, 8):
+            rel.cell(row=rel.max_row, column=col).number_format = FORMAT_DATE
 
     org = classeur.create_sheet("Organigramme")
     _entete(org, ["Entreprise", "Organigramme probable", "Poste", "Service", "Confiance"], [22, 50, 40, 22, 34])

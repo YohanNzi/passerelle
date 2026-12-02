@@ -1,0 +1,71 @@
+# Modèles de messages de prospection.
+# Copier ce fichier (`passerelle modeles mes-modeles.toml`), l'adapter, puis relancer avec `--modeles mes-modeles.toml`.
+#
+# Variables : {salutation} {prenom} {nom} {entreprise} {poste} {accroche} {signature}
+#             {expediteur_nom} {expediteur_fonction} {expediteur_societe} {expediteur_telephone}
+# {accroche} reprend le poste quand il est connu, sinon reste vide.
+# La note LinkedIn est limitée à 300 caractères par LinkedIn : l'onglet Contrôle compte celles qui dépassent.
+
+[expediteur]
+nom = "[Votre nom]"
+fonction = "[Votre fonction]"
+societe = "[Votre société]"
+telephone = "[Votre téléphone]"
+
+[commun]
+signature = """Bien cordialement,
+{expediteur_nom}
+{expediteur_fonction} – {expediteur_societe}
+{expediteur_telephone}"""
+# Ajoutée à chaque mail : la prospection B2B par mail doit permettre de s'opposer simplement.
+mention_opposition = "Si vous ne souhaitez plus recevoir de message de ma part, répondez simplement « STOP »."
+accroche = "Votre rôle de {poste} m'a amené à vous écrire. "
+
+# Le modèle est choisi selon le service déduit du poste, puis selon le rôle indiqué dans le fichier.
+[modeles.si_data]
+quand = "service SI / IT ou Data"
+objet = "Renforts développement, data et cloud pour {entreprise}"
+mail = """{salutation}
+
+Je suis {expediteur_nom}, {expediteur_fonction} chez {expediteur_societe}. Nous accompagnons les équipes SI et data avec des consultants en développement, data et cloud, en assistance technique ou au forfait.
+
+{accroche}Si vous avez des projets à venir ou des équipes en tension, je serais ravi d'en parler un quart d'heure, au moment qui vous convient.
+
+{signature}"""
+linkedin = "{salutation} je suis {expediteur_fonction} chez {expediteur_societe}. Nous accompagnons les équipes SI et data avec des consultants en développement, data et cloud. Ravi d'échanger si vous avez des projets à venir."
+
+[modeles.achats]
+quand = "service Achats"
+objet = "{expediteur_societe} : prestations IT pour {entreprise}"
+mail = """{salutation}
+
+Je suis {expediteur_nom}, {expediteur_fonction} chez {expediteur_societe}, société de conseil et d'ingénierie IT. {accroche}
+
+J'aimerais savoir comment être consultés sur vos prochaines demandes de prestations IT (développement, data, cloud), et si un référencement est à prévoir de notre côté.
+
+{signature}"""
+linkedin = "{salutation} je suis {expediteur_fonction} chez {expediteur_societe}, conseil et ingénierie IT. J'aimerais savoir comment être consultés sur vos prochaines prestations IT. Au plaisir d'échanger."
+
+[modeles.role_client]
+quand = "rôle commandes, signature ou consultations indiqué dans le fichier"
+objet = "Prestations IT : {expediteur_societe} pour {entreprise}"
+mail = """{salutation}
+
+Je suis {expediteur_nom}, {expediteur_fonction} chez {expediteur_societe}. Je me permets de vous contacter au sujet des prestations IT de {entreprise}, commandes et consultations.
+
+Nous intervenons en développement, data et cloud. Pourriez-vous m'indiquer la bonne personne à qui présenter nos profils, ou si un échange rapide est possible ?
+
+{signature}"""
+linkedin = "{salutation} je suis {expediteur_fonction} chez {expediteur_societe} (développement, data, cloud). Je me permets de vous contacter au sujet des prestations IT de {entreprise}. Au plaisir d'échanger."
+
+[modeles.defaut]
+quand = "tous les autres contacts"
+objet = "{expediteur_societe} : conseil et ingénierie IT"
+mail = """{salutation}
+
+Je suis {expediteur_nom}, {expediteur_fonction} chez {expediteur_societe}. Nous accompagnons des entreprises comme {entreprise} avec des consultants en développement, data et cloud.
+
+Pourriez-vous m'indiquer la bonne personne avec qui en parler côté SI ?
+
+{signature}"""
+linkedin = "{salutation} je suis {expediteur_fonction} chez {expediteur_societe}, conseil et ingénierie IT (développement, data, cloud). Ravi d'échanger avec vous."

@@ -65,7 +65,7 @@ def test_chaine_complete(tmp_path):
     assert main(["exemple", str(entree)]) == 0
     assert main(["contacts", str(entree), "-o", str(sortie)]) == 0
     classeur = load_workbook(sortie)
-    assert classeur.sheetnames == ["Contacts", "Organigramme", "Doublons à valider", "Contrôle"]
+    assert classeur.sheetnames == ["Contacts", "Publipostage", "À relancer", "Organigramme", "Doublons à valider", "Contrôle"]
     lignes = list(classeur["Contacts"].iter_rows(values_only=True))
     entetes, donnees = lignes[0], lignes[1:]
     assert len(donnees) == 8  # 9 lignes, un doublon
@@ -317,3 +317,87 @@ def test_mail_perso_ignore_et_entreprise_sans_casse():
     appliquer(contacts, regles)
     assert contacts[1]["mail_probable"] == "paul.martin@alpha.fr" and contacts[1]["fiabilite_mail"] == "par défaut"
     assert "Beta" not in regles and not contacts[3]["mail_probable"]  # seul indice : une messagerie perso
+
+
+def test_messages_selon_le_profil():
+    from passerelle.messages import charger, choisir, rediger
+    contacts = [{"prenom": "Anne", "nom": "Dupont", "entreprise": "Alpha", "poste": "DSI", "famille_service": "SI / IT"},
+                {"prenom": "Paul", "nom": "Martin", "entreprise": "Alpha", "famille_service": "Achats"},
+                {"prenom": "", "nom": "Durand", "entreprise": "Alpha", "familles_role": "Signataire"},
+                {"prenom": "Léa", "nom": "Petit", "entreprise": "Alpha"}]
+    assert [choisir(c) for c in contacts] == ["si_data", "achats", "role_client", "defaut"]
+    bilan = rediger(contacts, charger())
+    anne = contacts[0]
+    assert anne["message_mail"].startswith("Bonjour Anne,") and "Votre rôle de DSI" in anne["message_mail"]
+    assert "STOP" in anne["message_mail"] and "Alpha" in anne["objet"]
+    assert "Votre rôle" not in contacts[3]["message_mail"]  # pas de poste, pas d'accroche
+    assert contacts[2]["message_mail"].startswith("Bonjour,")
+    assert all(len(c["note_linkedin"]) <= 300 for c in contacts) and "{" not in anne["message_mail"]
+    assert bilan["expediteur_a_remplir"] == ["nom", "fonction", "societe", "telephone"]
+
+
+def test_modeles_personnalises(tmp_path):
+    from passerelle.messages import charger, rediger
+    perso = tmp_path / "m.toml"
+    perso.write_text('[expediteur]\nnom = "Alex Terrieur"\n[modeles.defaut]\nlinkedin = "{salutation} ' + "x" * 300 + '"\n',
+                     encoding="utf-8")
+    contacts = [{"prenom": "Léa", "nom": "Petit", "entreprise": "Alpha"}]
+    bilan = rediger(contacts, charger(perso))
+    assert "Alex Terrieur" in contacts[0]["message_mail"] and bilan["trop_longues"] == 1
+    assert "nom" not in bilan["expediteur_a_remplir"]
+
+
+def test_relances_a_j_plus_7():
+    from datetime import date
+    from passerelle.suivi import calculer_relances, lire_date
+    assert lire_date("02/12/2026") == date(2026, 12, 2) == lire_date("2026-12-02 00:00:00")
+    assert lire_date("31/02/2026") is None and lire_date("") is None
+    contacts = [{"nom": "A", "statut": "Contacté", "date_contact": "2026-11-20"},
+                {"nom": "B", "statut": "Contacté", "date_contact": "2026-11-30"},
+                {"nom": "C", "statut": "Réponse", "date_contact": "2026-11-01"},
+                {"nom": "D", "statut": "Relance J+7", "date_contact": "2026-11-01", "relance": "05/12/2026"}]
+    dues = calculer_relances(contacts, date(2026, 12, 2))
+    assert [c["nom"] for c in dues] == ["A"] and contacts[0]["relance"] == date(2026, 11, 27)
+    assert contacts[1]["relance"] == date(2026, 12, 7) and contacts[2]["relance"] == ""
+    assert contacts[3]["relance"] == date(2026, 12, 5)
+
+
+def test_publipostage_et_relances_dans_le_classeur(tmp_path):
+    from datetime import date, datetime
+    from passerelle.contacts import traiter
+    source, sortie = tmp_path / "s.csv", tmp_path / "o.xlsx"
+    source.write_text("Prénom,Nom,Poste,Email,Statut,Date de contact\n"
+                      "Anne,Dupont,DSI,anne.dupont@alpha.example,,\n"
+                      "Paul,Martin,Acheteur IT,,,\n"
+                      "Luc,Durand,DSI adjoint,luc.durand@alpha.example,Contacté,20/11/2026\n", encoding="utf-8")
+    traiter(source, sortie, "Alpha", aujourd_hui=date(2026, 12, 2))
+    wb = load_workbook(sortie)
+    pub = list(wb["Publipostage"].iter_rows(values_only=True))
+    adresses = {r[pub[0].index("Adresse")]: r for r in pub[1:]}
+    assert set(adresses) == {"anne.dupont@alpha.example", "paul.martin@alpha.example"}  # Luc déjà contacté
+    assert adresses["paul.martin@alpha.example"][pub[0].index("Fiabilité du mail")] == "déduite"
+    assert {r[pub[0].index("Lot")] for r in pub[1:]} == {1}
+    rel = list(wb["À relancer"].iter_rows(values_only=True))
+    assert len(rel) == 2 and rel[1][rel[0].index("Nom")] == "Durand"
+    assert rel[1][0] == datetime(2026, 11, 27)
+
+
+def test_lots_de_publipostage_par_modele():
+    from passerelle.messages import TAILLE_LOT, publipostage
+    contacts = [{"nom": f"N{i}", "email": f"n{i}@a.example", "modele_message": "defaut", "priorite": i % 3}
+                for i in range(TAILLE_LOT + 5)] + [{"nom": "X", "email": "x@a.example", "modele_message": "achats"}]
+    lignes = publipostage(contacts)
+    lots = [l["Lot"] for l in lignes if l["Modèle"] == "defaut"]
+    assert lots.count(1) == TAILLE_LOT and lots.count(2) == 5
+    assert [l["Lot"] for l in lignes if l["Modèle"] == "achats"] == [1]
+    premiers = [l["Priorité"] for l in lignes if l["Modèle"] == "defaut"][:TAILLE_LOT]
+    assert min(premiers) >= max(l["Priorité"] for l in lignes if l["Modèle"] == "defaut" and l["Lot"] == 2)
+
+
+def test_statut_saisi_sans_majuscule(tmp_path):
+    from datetime import date
+    from passerelle.contacts import traiter
+    source, sortie = tmp_path / "s.csv", tmp_path / "o.xlsx"
+    source.write_text("Prénom,Nom,Statut,Date de contact\nLuc,Durand,contacte,2026-11-20\n", encoding="utf-8")
+    traiter(source, sortie, "Alpha", aujourd_hui=date(2026, 12, 2))
+    assert len(list(load_workbook(sortie)["À relancer"].iter_rows())) == 2

@@ -25,8 +25,12 @@ def main(argv: list[str] | None = None) -> int:
                               help="Format de mail à appliquer, ex. « Exemple SA=prenom.nom@exemple.fr » (répétable)")
         commande.add_argument("-D", "--domaine", action="append", default=[], metavar="ENTREPRISE=DOMAINE",
                               help="Domaine des adresses d'une entreprise, ex. « Exemple SA=exemple.fr » (répétable)")
+        commande.add_argument("-m", "--modeles", type=Path,
+                              help="Fichier de modèles de messages (créer le sien avec « passerelle modeles »)")
         commande.add_argument("--source-format", default="format indiqué à la main, non vérifié",
                               help="Origine du format imposé, reprise dans la colonne « Format de mail »")
+    m = sous.add_parser("modeles", help="Écrit le fichier de modèles de messages par défaut, à adapter.")
+    m.add_argument("sortie", type=Path, nargs="?", default=Path("modeles-messages.toml"))
     e = sous.add_parser("exemple", help="Crée un fichier de contacts fictif pour essayer l'outil.")
     e.add_argument("sortie", type=Path, nargs="?", default=Path("contacts-fictifs.xlsx"))
     args = parser.parse_args(argv)
@@ -37,10 +41,21 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Fichier fictif créé : {args.sortie}")
         return 0
 
+    if args.commande == "modeles":
+        from .messages import copier_modeles
+        if args.sortie.exists():
+            print(f"Erreur : {args.sortie} existe déjà, il n'est pas écrasé.", file=sys.stderr)
+            return 1
+        copier_modeles(args.sortie)
+        print(f"Modèles écrits : {args.sortie}. Renseigner [expediteur], puis relancer avec --modeles {args.sortie}")
+        return 0
+
     from .formats_mail import lire_domaines, lire_imposes
     try:
         imposes = lire_imposes(args.format_mail, args.source_format)
         domaines = lire_domaines(args.domaine)
+        if args.modeles and not args.modeles.exists():
+            raise ValueError(f"fichier de modèles introuvable : {args.modeles}")
     except ValueError as erreur:
         print(f"Erreur : {erreur}", file=sys.stderr)
         return 2
@@ -50,7 +65,7 @@ def main(argv: list[str] | None = None) -> int:
         sortie = args.sortie or args.classeur.with_name(f"{args.classeur.stem}-croise.xlsx")
         try:
             controle = croiser(args.classeur, args.resultats, sortie, args.source, args.entreprise, not args.sans_ajout,
-                              imposes, domaines)
+                              imposes, domaines, args.modeles)
         except (ValueError, FileNotFoundError) as erreur:
             print(f"Erreur : {erreur}", file=sys.stderr)
             return 1
@@ -62,7 +77,8 @@ def main(argv: list[str] | None = None) -> int:
     from .contacts import traiter
     sortie = args.sortie or args.entree.with_name(f"{args.entree.stem}-passerelle.xlsx")
     try:
-        controle = traiter(args.entree, sortie, args.entreprise, args.decisions, formats_imposes=imposes, domaines=domaines)
+        controle = traiter(args.entree, sortie, args.entreprise, args.decisions, formats_imposes=imposes, domaines=domaines,
+                           modeles=args.modeles)
     except (ValueError, FileNotFoundError) as erreur:
         print(f"Erreur : {erreur}", file=sys.stderr)
         return 1

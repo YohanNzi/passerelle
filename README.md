@@ -28,7 +28,7 @@ puis relancer `passerelle contacts` sur le classeur produit : le suivi est conse
 priorité et rattachement sont recalculés. Option `-e NOM` : entreprise à appliquer si le fichier n'a pas
 de colonne entreprise.
 
-### Messages, publipostage et relances
+### Brouillons de messages et relances
 Chaque contact reçoit un brouillon : **Objet**, **Message mail** et **Note LinkedIn** (300 caractères au plus),
 choisis selon son profil (colonne **Modèle**) :
 
@@ -43,13 +43,7 @@ choisis selon son profil (colonne **Modèle**) :
    société, téléphone) et ajuster les textes : variables `{prenom}`, `{entreprise}`, `{poste}`…
 2. Relancer avec `--modeles mes-modeles.toml`. L'onglet Contrôle signale un expéditeur non renseigné et les notes
    LinkedIn trop longues. Chaque mail se termine par une mention permettant de s'opposer (« STOP »).
-3. **Publipostage** : un onglet avec les contacts « À contacter » qui ont une adresse (mail connu, sinon mail
-   probable), par modèle et par priorité, découpés en **lots de 50**. Dans Word : Publipostage → Messages
-   électroniques → Utiliser une liste existante (ce classeur, onglet Publipostage) → filtrer sur un **Modèle** et un
-   **Lot**, insérer le champ Message, puis Terminer et fusionner → Envoyer des messages électroniques (champ Adresse,
-   objet repris du modèle). Word n'accepte qu'un objet par envoi, d'où un envoi par modèle. Commencer par les adresses
-   les plus fiables, et un lot par jour au plus.
-4. **Suivi** : après l'envoi, passer le Statut à « Contacté » et saisir la Date de contact. À la relance suivante, la
+3. **Suivi** : après l'envoi, passer le Statut à « Contacté » et saisir la Date de contact. À la relance suivante, la
    **Relance prévue** est fixée à J+7, et l'onglet **À relancer** liste les relances dues.
 
 Les messages se recalculent à chaque relance : modifier le modèle, pas la cellule. Rien n'est jamais envoyé par

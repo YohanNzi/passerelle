@@ -26,8 +26,6 @@ COLONNES = [
     ("Notes", "notes", 30), ("Modèle", "modele_message", 12), ("Objet", "objet", 36),
     ("Message mail", "message_mail", 60), ("Note LinkedIn", "note_linkedin", 50),
 ]
-COLONNES_PUBLIPOSTAGE = [("Modèle", 12), ("Lot", 6), ("Priorité", 9), ("Fiabilité du mail", 13), ("Prénom", 14), ("Nom", 16),
-                         ("Entreprise", 18), ("Poste", 30), ("Adresse", 32), ("Objet", 40), ("Message", 80)]
 COLONNES_RELANCES = [("Relance prévue", "relance", 14), ("Priorité", "priorite", 9), ("Prénom", "prenom", 14),
                      ("Nom", "nom", 16), ("Entreprise", "entreprise", 18), ("Poste", "poste", 30),
                      ("Statut", "statut", 14), ("Date de contact", "date_contact", 14), ("Email", "email", 28),
@@ -61,7 +59,7 @@ def _entete(feuille, titres, largeurs):
 
 
 def ecrire(contacts: list[dict], controle: list[tuple[str, object]], chemin, generiques: list[dict] = (),
-           doublons: list[dict] = (), envois: list[dict] = (), relances: list[dict] = ()) -> None:
+           doublons: list[dict] = (), relances: list[dict] = ()) -> None:
     classeur = Workbook()
     feuille = classeur.active
     feuille.title = "Contacts"
@@ -89,13 +87,6 @@ def ecrire(contacts: list[dict], controle: list[tuple[str, object]], chemin, gen
         feuille.add_data_validation(validation)
         validation.add(f"{lettre}2:{lettre}{len(tries) + 1}")
         feuille.auto_filter.ref = feuille.dimensions
-
-    pub = classeur.create_sheet("Publipostage")
-    _entete(pub, [t for t, _ in COLONNES_PUBLIPOSTAGE], [w for _, w in COLONNES_PUBLIPOSTAGE])
-    for ligne in envois:
-        pub.append([ligne.get(t, "") for t, _ in COLONNES_PUBLIPOSTAGE])
-    if envois:
-        pub.auto_filter.ref = pub.dimensions
 
     rel = classeur.create_sheet("À relancer")
     _entete(rel, [t for t, _, _ in COLONNES_RELANCES], [w for _, _, w in COLONNES_RELANCES])

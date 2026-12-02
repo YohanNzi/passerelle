@@ -1,7 +1,6 @@
 """Brouillons de prospection : un mail et une note LinkedIn par contact, à partir de modèles modifiables.
 
-Rien n'est envoyé : les messages vont dans le classeur, et l'onglet Publipostage sert au publipostage
-Word → Outlook, que l'utilisateur lance lui-même.
+Rien n'est envoyé : les brouillons vont dans le classeur, l'envoi reste à l'équipe commerciale.
 """
 import shutil
 import tomllib
@@ -9,8 +8,6 @@ from pathlib import Path
 
 DEFAUT = Path(__file__).with_name("modeles_messages.toml")
 LIMITE_LINKEDIN = 300
-# Envois par lot : un gros volume d'un coup, surtout vers des adresses devinées, fait classer l'expéditeur en spam.
-TAILLE_LOT = 50
 EXPEDITEUR_A_REMPLIR = "[Votre"
 
 
@@ -70,24 +67,3 @@ def rediger(contacts: list[dict], modeles: dict) -> dict:
             trop_longues += 1
     a_remplir = [k for k, v in modeles["expediteur"].items() if str(v).startswith(EXPEDITEUR_A_REMPLIR)]
     return {"trop_longues": trop_longues, "expediteur_a_remplir": a_remplir}
-
-
-def publipostage(contacts: list[dict]) -> list[dict]:
-    """Contacts à contacter qui ont une adresse : le mail connu, sinon le mail probable."""
-    lignes = []
-    for c in contacts:
-        if (c.get("statut") or "À contacter") != "À contacter":
-            continue
-        adresse = c.get("email") if c.get("email") and not c.get("mail_invalide") else c.get("mail_probable", "")
-        if adresse:
-            lignes.append({"Modèle": c.get("modele_message", ""), "Priorité": c.get("priorite", 0),
-                           "Fiabilité du mail": c.get("fiabilite_mail", ""), "Prénom": c.get("prenom", ""),
-                           "Nom": c.get("nom", ""), "Entreprise": c.get("entreprise", ""), "Poste": c.get("poste", ""),
-                           "Adresse": adresse, "Objet": c.get("objet", ""), "Message": c.get("message_mail", "")})
-    ordre = {"connu": 0, "indiquée": 1, "déduite": 2, "ambiguë": 3, "par défaut": 4}
-    lignes.sort(key=lambda l: (l["Modèle"], -l["Priorité"], ordre.get(l["Fiabilité du mail"], 5)))
-    rang: dict[str, int] = {}
-    for l in lignes:
-        rang[l["Modèle"]] = rang.get(l["Modèle"], 0) + 1
-        l["Lot"] = (rang[l["Modèle"]] - 1) // TAILLE_LOT + 1
-    return lignes

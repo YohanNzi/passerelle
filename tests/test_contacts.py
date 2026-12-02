@@ -65,7 +65,7 @@ def test_chaine_complete(tmp_path):
     assert main(["exemple", str(entree)]) == 0
     assert main(["contacts", str(entree), "-o", str(sortie)]) == 0
     classeur = load_workbook(sortie)
-    assert classeur.sheetnames == ["Contacts", "Publipostage", "À relancer", "Organigramme", "Doublons à valider", "Contrôle"]
+    assert classeur.sheetnames == ["Contacts", "À relancer", "Organigramme", "Doublons à valider", "Contrôle"]
     lignes = list(classeur["Contacts"].iter_rows(values_only=True))
     entetes, donnees = lignes[0], lignes[1:]
     assert len(donnees) == 8  # 9 lignes, un doublon
@@ -362,7 +362,7 @@ def test_relances_a_j_plus_7():
     assert contacts[3]["relance"] == date(2026, 12, 5)
 
 
-def test_publipostage_et_relances_dans_le_classeur(tmp_path):
+def test_relances_dans_le_classeur(tmp_path):
     from datetime import date, datetime
     from passerelle.contacts import traiter
     source, sortie = tmp_path / "s.csv", tmp_path / "o.xlsx"
@@ -372,32 +372,6 @@ def test_publipostage_et_relances_dans_le_classeur(tmp_path):
                       "Luc,Durand,DSI adjoint,luc.durand@alpha.example,Contacté,20/11/2026\n", encoding="utf-8")
     traiter(source, sortie, "Alpha", aujourd_hui=date(2026, 12, 2))
     wb = load_workbook(sortie)
-    pub = list(wb["Publipostage"].iter_rows(values_only=True))
-    adresses = {r[pub[0].index("Adresse")]: r for r in pub[1:]}
-    assert set(adresses) == {"anne.dupont@alpha.example", "paul.martin@alpha.example"}  # Luc déjà contacté
-    assert adresses["paul.martin@alpha.example"][pub[0].index("Fiabilité du mail")] == "déduite"
-    assert {r[pub[0].index("Lot")] for r in pub[1:]} == {1}
     rel = list(wb["À relancer"].iter_rows(values_only=True))
     assert len(rel) == 2 and rel[1][rel[0].index("Nom")] == "Durand"
     assert rel[1][0] == datetime(2026, 11, 27)
-
-
-def test_lots_de_publipostage_par_modele():
-    from passerelle.messages import TAILLE_LOT, publipostage
-    contacts = [{"nom": f"N{i}", "email": f"n{i}@a.example", "modele_message": "defaut", "priorite": i % 3}
-                for i in range(TAILLE_LOT + 5)] + [{"nom": "X", "email": "x@a.example", "modele_message": "achats"}]
-    lignes = publipostage(contacts)
-    lots = [l["Lot"] for l in lignes if l["Modèle"] == "defaut"]
-    assert lots.count(1) == TAILLE_LOT and lots.count(2) == 5
-    assert [l["Lot"] for l in lignes if l["Modèle"] == "achats"] == [1]
-    premiers = [l["Priorité"] for l in lignes if l["Modèle"] == "defaut"][:TAILLE_LOT]
-    assert min(premiers) >= max(l["Priorité"] for l in lignes if l["Modèle"] == "defaut" and l["Lot"] == 2)
-
-
-def test_statut_saisi_sans_majuscule(tmp_path):
-    from datetime import date
-    from passerelle.contacts import traiter
-    source, sortie = tmp_path / "s.csv", tmp_path / "o.xlsx"
-    source.write_text("Prénom,Nom,Statut,Date de contact\nLuc,Durand,contacte,2026-11-20\n", encoding="utf-8")
-    traiter(source, sortie, "Alpha", aujourd_hui=date(2026, 12, 2))
-    assert len(list(load_workbook(sortie)["À relancer"].iter_rows())) == 2

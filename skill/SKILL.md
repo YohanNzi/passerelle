@@ -1,61 +1,30 @@
 ---
-name: passerelle-prospection
-description: Prépare un fichier de prospection à partir d'une liste de contacts (Excel ou CSV) - nettoyage, doublons, priorités, organigramme probable - et le complète avec FullEnrich si le connecteur est branché. À utiliser quand l'utilisateur dépose une liste de contacts ou de salariés d'une entreprise et veut savoir qui contacter en priorité, ou demande de « préparer », « enrichir » ou « prioriser » une prospection.
+name: passerelle
+description: Organise le travail d'un business manager d'ESN dans des classeurs Excel - prospection (liste de contacts d'une entreprise à nettoyer, prioriser, compléter avec FullEnrich, brouillons de messages, relances), vivier de candidats (CV en PDF, Word ou image), missions (fiches de mission, appels d'offres, mails) et rapprochement candidats ↔ missions avec justification. À utiliser dès que l'utilisateur dépose des contacts, des CV ou des fiches de mission, ou parle de prospecter, de qualifier un profil, de positionner un consultant ou de trouver qui proposer sur une mission.
 ---
 
-# Passerelle — prospection
+# Passerelle
 
-Outil Python fourni dans `scripts/` (seule dépendance : `openpyxl`). Les commandes se lancent depuis
-le dossier `scripts/` : `cd scripts && python -m passerelle ...`. Si `openpyxl` manque : `pip install openpyxl`.
+Outil Python dans `scripts/` (seule dépendance : `openpyxl`, sinon `pip install openpyxl`).
+Toujours lancer depuis ce dossier : `cd scripts && python -m passerelle <commande> ...`.
 
-## Déroulé
-1. **Préparer le classeur** à partir du fichier déposé :
-   `python -m passerelle contacts <fichier> -e "<entreprise>" -o <sortie>.xlsx`
-   Demander le nom de l'entreprise si le fichier n'a pas de colonne entreprise. Résumer l'onglet Contrôle
-   (personnes, doublons à valider, rôles repérés, priorités).
-2. **Si le connecteur FullEnrich est disponible**, chercher les décideurs de l'entreprise visée :
-   - Utiliser `list_seniorities` et `list_functions_subfunctions` pour choisir les filtres, puis
-     `search_people` (entreprise visée ; fonctions SI, IT, Data, Achats ; séniorités direction, head, manager).
-   - Montrer d'abord le nombre de résultats et un aperçu. **Toute action qui consomme des crédits
-     (révéler un mail ou un téléphone, enrichissement en masse) exige l'accord explicite de l'utilisateur**,
-     avec le coût annoncé avant.
-   - Enregistrer les résultats en JSON ou CSV (prénom, nom, poste, fonction, localisation, LinkedIn),
-     puis : `python -m passerelle croiser <sortie>.xlsx <resultats>.json -s "FullEnrich <AAAA-MM-JJ>" -e "<entreprise>" -o <final>.xlsx`
-   - **Mails probables, sans crédits** : Passerelle propose une adresse à chaque contact dès qu'il connaît le domaine
-     de son entreprise. Récupérer ce domaine avec `search_companies` (gratuit) et le passer avec
-     `-D "<entreprise>=<domaine>"`. Le format est alors `prenom.nom` « par défaut », avec d'autres pistes.
-   - **Fiabiliser à moindre coût** : avec l'accord de l'utilisateur, ne révéler le mail que de deux ou trois contacts
-     par entreprise (prioritaires, nom simple), puis `croiser` : le format devient « déduite » pour toute l'entreprise.
-     Un format connu d'ailleurs (Hunter, signature de mail) s'impose avec `-f` et `--source-format`.
-   - Toujours présenter ces adresses comme des pistes non vérifiées, avec leur fiabilité.
-   - **Organigramme d'une entreprise** : si la skill `full-org` du plugin FullEnrich est disponible et que
-     l'utilisateur veut voir la structure d'une équipe ou savoir à qui parler, l'utiliser (aperçus gratuits) pour
-     produire le diagramme et les recommandations, puis enregistrer les personnes retenues en JSON et les ajouter
-     au classeur avec `croiser`. Ne rien exporter ni enrichir sans accord, coût annoncé avant.
-   - **Messages** : chaque contact a un brouillon (mail et note LinkedIn) selon son profil. Si l'expéditeur n'est pas
-     renseigné (onglet Contrôle), proposer `python -m passerelle modeles mes-modeles.toml`, le remplir avec
-     l'utilisateur (nom, fonction, société, téléphone), puis relancer avec `--modeles mes-modeles.toml`.
-3. **Rendre le classeur** et dire ce qui a changé : contacts complétés, ajoutés, homonymes non attribués,
-   nouveaux contacts en tête de priorité.
+## Choisir la référence à lire
+| L'utilisateur… | Lire |
+|---|---|
+| découvre Passerelle, ou c'est la première conversation | `references/demarrage.md` |
+| dépose une liste de contacts, veut prospecter une entreprise | `references/prospection.md` |
+| dépose des CV, des fiches de mission ou des mails de mission, veut savoir qui proposer | `references/vivier-missions.md` |
 
-## Règles
-- Ne jamais envoyer de message ni de demande de connexion : l'outil prépare, l'utilisateur contacte.
-- Pas de collecte automatisée sur LinkedIn. Les colonnes « Recherche LinkedIn » et « Recherche web » sont
-  des liens que l'utilisateur ouvre lui-même.
-- Une donnée existante n'est jamais remplacée ; tout champ ajouté porte sa source et sa date.
-- Service, niveau, région et rattachement « déduits » sont des hypothèses : le dire en présentant le résultat.
-- Doublons : la fusion par nom peut réunir des homonymes. Renvoyer vers l'onglet « Doublons à valider » ;
-  après validation : `python -m passerelle contacts <fichier d'origine> -d <classeur validé> -o <sortie>.xlsx`.
-
-## Envoyer et suivre
-- L'onglet Publipostage sert au publipostage Word → Outlook, que l'utilisateur lance lui-même : un envoi par
-  modèle et par lot de 50, en commençant par les adresses les plus fiables, un lot par jour au plus.
-- Après l'envoi, il passe le Statut à « Contacté » avec la date. Relancer Passerelle : la relance est fixée à J+7
-  et l'onglet « À relancer » liste celles qui sont dues. Proposer chaque semaine de regarder cet onglet.
-
-## Relancer après une saisie à la main
-Si l'utilisateur a complété des postes, statuts ou notes dans le classeur : `python -m passerelle contacts <classeur> -o <nouveau>.xlsx`.
-Le suivi est conservé, le reste se recalcule.
-
-## Ajuster les règles
-Mots-clés des services et niveaux, points de priorité : `scripts/passerelle/fonctions.py`.
+## Règles communes
+- **Les classeurs ne restent pas d'une conversation à l'autre** : demander au début le dernier classeur
+  (vivier.xlsx, missions.xlsx, classeur de prospection), et rendre à la fin le classeur mis à jour en
+  rappelant de le garder. Sans classeur, repartir de zéro et le dire.
+- **Ne rien inventer** : une information absente d'un document reste vide. Une hypothèse (service déduit,
+  mail probable, rattachement) est toujours présentée comme telle.
+- **Rien n'est envoyé** : ni mail, ni message, ni demande de connexion. Pas de collecte automatisée sur LinkedIn.
+- **Crédits FullEnrich** : recherches et aperçus d'abord ; toute action qui consomme des crédits demande
+  l'accord explicite de l'utilisateur, coût annoncé avant.
+- **Résumer l'onglet Contrôle** après chaque commande, en 3 à 5 lignes, puis proposer la suite.
+- **Affiner le contexte** : quand l'utilisateur précise une préférence durable (offre de sa société, ton des
+  messages, clients visés, critères d'une bonne mission), proposer en fin de conversation de l'ajouter au
+  contexte du projet (voir `references/demarrage.md`).

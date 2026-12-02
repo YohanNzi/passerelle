@@ -29,6 +29,17 @@ def main(argv: list[str] | None = None) -> int:
                               help="Fichier de modèles de messages (créer le sien avec « passerelle modeles »)")
         commande.add_argument("--source-format", default="format indiqué à la main, non vérifié",
                               help="Origine du format imposé, reprise dans la colonne « Format de mail »")
+    for genre, aide in (("candidats", "Ajoute des fiches candidats (JSON, Excel, CSV) au vivier."),
+                        ("missions", "Ajoute des fiches missions (JSON, Excel, CSV) à la liste des missions.")):
+        g = sous.add_parser(genre, help=aide)
+        g.add_argument("fiches", type=Path, nargs="+")
+        g.add_argument("-a", "--existant", type=Path, help="Classeur à compléter (vivier.xlsx ou missions.xlsx)")
+        g.add_argument("-o", "--sortie", type=Path, help="Classeur produit (défaut : le classeur existant, ou "
+                                                         f"{genre if genre == 'missions' else 'vivier'}.xlsx)")
+    r = sous.add_parser("rapprocher", help="Propose, pour chaque mission ouverte, les profils les plus proches.")
+    r.add_argument("vivier", type=Path)
+    r.add_argument("missions", type=Path)
+    r.add_argument("-o", "--sortie", type=Path, default=Path("rapprochement.xlsx"))
     m = sous.add_parser("modeles", help="Écrit le fichier de modèles de messages par défaut, à adapter.")
     m.add_argument("sortie", type=Path, nargs="?", default=Path("modeles-messages.toml"))
     e = sous.add_parser("exemple", help="Crée un fichier de contacts fictif pour essayer l'outil.")
@@ -39,6 +50,25 @@ def main(argv: list[str] | None = None) -> int:
         from .exemple import creer
         creer(args.sortie)
         print(f"Fichier fictif créé : {args.sortie}")
+        return 0
+
+    if args.commande in ("candidats", "missions", "rapprocher"):
+        try:
+            if args.commande == "rapprocher":
+                from .rapprochement import rapprocher
+                controle, sortie = rapprocher(args.vivier, args.missions, args.sortie), args.sortie
+            else:
+                from .fiches import traiter as traiter_fiches
+                genre = "candidat" if args.commande == "candidats" else "mission"
+                defaut = Path("vivier.xlsx" if genre == "candidat" else "missions.xlsx")
+                sortie = args.sortie or args.existant or defaut
+                controle = traiter_fiches(args.fiches, genre, args.existant, sortie)
+        except (ValueError, FileNotFoundError) as erreur:
+            print(f"Erreur : {erreur}", file=sys.stderr)
+            return 1
+        for point, valeur in controle:
+            print(f"{point} : {valeur}")
+        print(f"\nClasseur produit : {sortie}")
         return 0
 
     if args.commande == "modeles":

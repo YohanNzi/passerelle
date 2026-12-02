@@ -4,7 +4,7 @@ from collections import Counter
 from .export import STATUTS, ecrire
 from .fonctions import qualifier
 from .formats_mail import appliquer, deduire, resume
-from .messages import charger, publipostage, rediger
+from .messages import charger, rediger
 from .suivi import calculer_relances
 from .texte import cle
 from .lecture import lire, lire_decisions
@@ -39,7 +39,6 @@ def traiter(entree, sortie, entreprise: str = "", decisions=None, lignes_en_plus
         c["statut"] = statuts.get(cle(c.get("statut", "")), c.get("statut")) or "À contacter"
     relances = calculer_relances(contacts, aujourd_hui)
     redaction = rediger(contacts, charger(modeles))
-    envois = publipostage(contacts)
     par_modele = Counter(c["modele_message"] for c in contacts)
     roles = Counter(f for c in contacts for f in c.get("familles_role", "").split(", ") if f)
     services = Counter(c.get("service_retenu") or "(non déterminé)" for c in contacts)
@@ -61,7 +60,6 @@ def traiter(entree, sortie, entreprise: str = "", decisions=None, lignes_en_plus
         ("Notes LinkedIn de plus de 300 caractères (raccourcir le modèle)", redaction["trop_longues"]),
         ("Expéditeur à renseigner dans le fichier de modèles",
          ", ".join(redaction["expediteur_a_remplir"]) or "non, renseigné"),
-        ("Lignes de publipostage (à contacter, avec une adresse)", len(envois)),
         ("Relances dues aujourd'hui", len(relances)),
         ("Contacts sans poste", sum(1 for c in contacts if not c.get("poste"))),
         ("Rattachements à vérifier", sum(1 for c in contacts if "vérifier" in c.get("confiance_rattachement", ""))),
@@ -71,7 +69,7 @@ def traiter(entree, sortie, entreprise: str = "", decisions=None, lignes_en_plus
         *notes,
         ("Avertissement", "Service, niveau, région et rattachement marqués « déduit » sont des hypothèses à vérifier."),
     ]
-    ecrire(contacts, controle, sortie, generiques, lignes_doublons, envois, relances)
+    ecrire(contacts, controle, sortie, generiques, lignes_doublons, relances)
     return controle
 
 

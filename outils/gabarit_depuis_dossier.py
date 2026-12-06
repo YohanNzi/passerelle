@@ -14,7 +14,7 @@ from pathlib import Path
 
 
 def elements(corps: str) -> list[str]:
-    return [m.group() for m in re.finditer(r"<w:tbl>.*?</w:tbl>|<w:p[ >].*?</w:p>|<w:p [^>]*/>", corps, re.S)]
+    return [m.group() for m in re.finditer(r"<w:tbl>.*?</w:tbl>|<w:p [^>]*/>|<w:p[ >].*?</w:p>", corps, re.S)]
 
 
 def texte(bloc: str) -> str:
@@ -42,7 +42,8 @@ def cellules(tableau: str, marqueurs: list[str]) -> str:
     """Tableau à une ligne : garde la première ligne, un marqueur par cellule."""
     ligne = re.search(r"<w:tr[ >].*?</w:tr>", tableau, re.S).group()
     cases = re.findall(r"<w:tc>.*?</w:tc>", ligne, re.S)
-    assert len(cases) == len(marqueurs), "tableau inattendu"
+    if len(cases) != len(marqueurs):
+        raise SystemExit("Structure inattendue : tableau à un nombre de colonnes différent.")
     neuve = ligne
     for case, m in zip(cases, marqueurs):
         neuve = neuve.replace(case, re.sub(r"<w:p[ >].*?</w:p>", lambda p: avec_marqueur(p.group(), m, 0), case, count=1, flags=re.S), 1)
@@ -59,7 +60,8 @@ def fabriquer(source: Path, sortie: Path) -> None:
     e = elements(doc[debut:fin])
     est_tableau = lambda i: e[i].startswith("<w:tbl")
     attendu_tableaux = (5, 15, 17, 20, 25, 27, 29, 31, 33)
-    assert len(e) >= 60 and all(est_tableau(i) for i in attendu_tableaux), "structure inattendue : ce n'est pas un dossier au format Audensiel"
+    if len(e) < 60 or not all(est_tableau(i) for i in attendu_tableaux):
+        raise SystemExit("Structure inattendue : ce n'est pas un dossier au format Audensiel.")
     corps = [
         avec_marqueur(e[0], "initiales"),
         avec_marqueur(e[1], "titre"),

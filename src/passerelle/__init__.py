@@ -47,7 +47,8 @@ def main(argv: list[str] | None = None) -> int:
     m = sous.add_parser("modeles", help="Écrit le fichier de modèles de messages par défaut, à adapter.")
     m.add_argument("sortie", type=Path, nargs="?", default=Path("modeles-messages.toml"))
     e = sous.add_parser("exemple", help="Crée un fichier de contacts fictif pour essayer l'outil.")
-    e.add_argument("sortie", type=Path, nargs="?", default=Path("contacts-fictifs.xlsx"))
+    e.add_argument("sortie", type=Path, nargs="?", default=None,
+                   help="Fichier (ou, avec --complet, dossier) à écrire")
     e.add_argument("--complet", action="store_true",
                    help="Écrit dans le dossier donné contacts, candidats et missions fictifs (tout le circuit)")
     args = parser.parse_args(argv)
@@ -55,12 +56,12 @@ def main(argv: list[str] | None = None) -> int:
     if args.commande == "exemple":
         from .exemple import creer, creer_complet
         if args.complet:
-            dossier = args.sortie if str(args.sortie) != "contacts-fictifs.xlsx" else Path("essai-passerelle")
-            for fichier in creer_complet(dossier):
+            for fichier in creer_complet(args.sortie or Path("essai-passerelle")):
                 print(f"Fichier fictif créé : {fichier}")
             return 0
-        creer(args.sortie)
-        print(f"Fichier fictif créé : {args.sortie}")
+        sortie = args.sortie or Path("contacts-fictifs.xlsx")
+        creer(sortie)
+        print(f"Fichier fictif créé : {sortie}")
         return 0
 
     if args.commande == "dossier":

@@ -34,7 +34,7 @@ def _prototypes(document: str) -> tuple[str, str, dict[str, str]]:
     fin = document.rindex("<w:sectPr")
     protos = {}
     dernier = None  # bloc modèle auquel se rattachent les éléments décoratifs vides qui le suivent (filet, espace)
-    for m in re.finditer(r"<w:tbl>.*?</w:tbl>|<w:p[ >].*?</w:p>|<w:p [^>]*/>", document[debut:fin], re.S):
+    for m in re.finditer(r"<w:tbl>.*?</w:tbl>|<w:p [^>]*/>|<w:p[ >].*?</w:p>", document[debut:fin], re.S):
         bloc = m.group()
         cles = [c for c in re.findall(r"\{\{(\w+)\}\}", bloc) if c in MARQUEURS]
         if cles:

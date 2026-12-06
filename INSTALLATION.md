@@ -36,7 +36,8 @@ profils placés, critères d'une bonne mission, ton des messages) : le coller da
 Il s'affine ensuite au fil des échanges.
 
 ## 6. Premier essai
-Dans le projet : « Fais-moi un essai de Passerelle avec des données fictives. »
+Dans le projet : « Fais-moi un essai de Passerelle avec des données fictives. » Claude crée des contacts, candidats et
+missions inventés, produit les classeurs et les explique : rien de réel n'est touché.
 Puis un vrai CV : déposer le fichier et taper `/passerelle:nouveaux-cv`.
 
 ## Au quotidien

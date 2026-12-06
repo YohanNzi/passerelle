@@ -14,7 +14,9 @@ FullEnrich est un complément facultatif.
    → « Compte professionnel ». Le connecteur est en **lecture seule** et ne voit que ce que l'utilisateur voit.
    Si la connexion échoue avec une erreur d'autorisation d'administrateur, c'est le service informatique qui doit
    approuver l'application « M365 MCP Server for Claude » une fois pour l'entreprise.
-5. Proposer un premier essai sans données réelles : `python -m passerelle exemple` (contacts fictifs).
+5. Proposer un premier essai sans données réelles : `python -m passerelle exemple --complet essai/` crée des contacts,
+   des candidats et des missions fictifs ; enchaîner `contacts`, `candidats`, `missions`, `rapprocher` sur ces fichiers,
+   puis montrer les classeurs et expliquer chaque onglet en deux phrases.
 
 ## Commandes du plugin
 Si Passerelle est installé en plugin : `/passerelle:nouveaux-cv`, `/passerelle:missions`, `/passerelle:rapprocher`,

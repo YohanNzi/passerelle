@@ -1,6 +1,9 @@
 # Passerelle
 
-Outils d'organisation pour le recrutement et la prospection. Premier module : **contacts**.
+Outils d'organisation pour le recrutement et la prospection : contacts, vivier, missions, rapprochement, dossiers de compétences.
+
+**Clé en main pour un utilisateur non technique** : [INSTALLATION.md](INSTALLATION.md) (plugin Claude, 15 minutes, sans terminal).
+Essai complet sans donnée réelle : `uv run passerelle exemple --complet essai/` (contacts, candidats et missions fictifs).
 
 ## Contacts : nettoyer, qualifier, organiser un fichier de prospection
 
@@ -89,8 +92,8 @@ Aucun envoi de message et aucune collecte automatisée sur LinkedIn. Les fichier
 sont exclus du dépôt.
 
 ## Skill Claude (pour l'utiliser sans terminal)
-`./construire-skill.sh` produit `dist/passerelle-prospection.zip`. Dans Claude : Réglages → Capacités →
-Skills → importer le zip (l'exécution de code doit être activée). Avec le connecteur **FullEnrich** branché,
+`./construire-skill.sh` produit `dist/passerelle-plugin.zip` (plugin : skill + commandes) et `dist/passerelle.zip`
+(skill seule). Dans Claude : Personnaliser → Plugins → Importer un plugin (l'exécution de code doit être activée). Avec le connecteur **FullEnrich** branché,
 la skill cherche les décideurs de l'entreprise visée et complète le classeur (`passerelle croiser`).
 Toute action qui consomme des crédits FullEnrich est soumise à confirmation.
 

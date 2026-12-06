@@ -48,10 +48,17 @@ def main(argv: list[str] | None = None) -> int:
     m.add_argument("sortie", type=Path, nargs="?", default=Path("modeles-messages.toml"))
     e = sous.add_parser("exemple", help="Crée un fichier de contacts fictif pour essayer l'outil.")
     e.add_argument("sortie", type=Path, nargs="?", default=Path("contacts-fictifs.xlsx"))
+    e.add_argument("--complet", action="store_true",
+                   help="Écrit dans le dossier donné contacts, candidats et missions fictifs (tout le circuit)")
     args = parser.parse_args(argv)
 
     if args.commande == "exemple":
-        from .exemple import creer
+        from .exemple import creer, creer_complet
+        if args.complet:
+            dossier = args.sortie if str(args.sortie) != "contacts-fictifs.xlsx" else Path("essai-passerelle")
+            for fichier in creer_complet(dossier):
+                print(f"Fichier fictif créé : {fichier}")
+            return 0
         creer(args.sortie)
         print(f"Fichier fictif créé : {args.sortie}")
         return 0

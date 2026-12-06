@@ -115,3 +115,13 @@ def test_constats_de_revue(tmp_path, monkeypatch):
     (tmp_path / "b.json").write_text('[{"prenom": "C", "nom": "D"}]', encoding="utf-8")
     assert main(["candidats", "a.json"]) == 0 and main(["candidats", "b.json"]) == 0
     assert len(lire(tmp_path / "vivier.xlsx", "candidat")[0]) == 2  # le second passage complète, n'écrase pas
+
+
+def test_exemple_complet_parcourt_tout_le_circuit(tmp_path):
+    from passerelle import main
+    d = tmp_path / "essai"
+    assert main(["exemple", "--complet", str(d)]) == 0
+    assert main(["candidats", str(d / "candidats-fictifs.json"), "-o", str(d / "vivier.xlsx")]) == 0
+    assert main(["missions", str(d / "missions-fictives.json"), "-o", str(d / "missions.xlsx")]) == 0
+    assert main(["rapprocher", str(d / "vivier.xlsx"), str(d / "missions.xlsx"), "-o", str(d / "r.xlsx")]) == 0
+    assert (d / "r.xlsx").exists()

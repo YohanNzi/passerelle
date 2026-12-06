@@ -115,3 +115,22 @@ def traiter_titre(tmp_path, titre):
     f = tmp_path / "t.json"
     f.write_text(json.dumps({"prenom": "A", "nom": "B", "titre": titre}), encoding="utf-8")
     return traiter(f, tmp_path, gabarit(tmp_path / "g.docx"))[0][0]
+
+
+def test_decor_vide_suit_son_bloc_et_formation_a_deux_colonnes(tmp_path):
+    """Filet et espace sous un titre de section sont recopiés avec lui ; {{periode}} dans le bloc formation est rempli à part."""
+    chemin = gabarit(tmp_path / "g.docx")
+    with zipfile.ZipFile(chemin) as z:
+        doc = z.read("word/document.xml").decode()
+        pied = z.read("word/footer1.xml")
+    doc = doc.replace(_p("section", '<w:drawing><wp:anchor><wp:docPr id="7" name="filet"/></wp:anchor></w:drawing>'),
+                      _p("section") + "<w:p><w:r><w:t></w:t></w:r></w:p>")
+    doc = doc.replace(_p("formation"), _p("formation").replace("{{formation}}", "{{formation}}|{{periode}}"))
+    with zipfile.ZipFile(chemin, "w") as z:
+        z.writestr("word/document.xml", doc)
+        z.writestr("word/footer1.xml", pied)
+    sortie = tmp_path / "dc.docx"
+    generer(FICHE, sortie, chemin)
+    xml, _ = texte(sortie)
+    assert xml.count("<w:p><w:r><w:t></w:t></w:r></w:p>") >= 2  # le décor suit chaque titre de section
+    assert "Université X|2018" in re.sub(r"<[^>]+>", "", xml)

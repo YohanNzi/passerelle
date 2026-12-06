@@ -33,11 +33,20 @@ def _prototypes(document: str) -> tuple[str, str, dict[str, str]]:
     debut = document.index("<w:body>") + len("<w:body>")
     fin = document.rindex("<w:sectPr")
     protos = {}
-    for m in re.finditer(r"<w:tbl>.*?</w:tbl>|<w:p[ >].*?</w:p>", document[debut:fin], re.S):
+    dernier = None  # bloc modèle auquel se rattachent les éléments décoratifs vides qui le suivent (filet, espace)
+    for m in re.finditer(r"<w:tbl>.*?</w:tbl>|<w:p[ >].*?</w:p>|<w:p [^>]*/>", document[debut:fin], re.S):
         bloc = m.group()
-        for marqueur in re.findall(r"\{\{(\w+)\}\}", bloc):
-            if marqueur in MARQUEURS and marqueur not in protos:
-                protos[marqueur] = bloc
+        cles = [c for c in re.findall(r"\{\{(\w+)\}\}", bloc) if c in MARQUEURS]
+        if cles:
+            dernier = None
+            for marqueur in cles:
+                if marqueur not in protos:
+                    protos[marqueur] = bloc
+                    dernier = dernier or marqueur
+        elif dernier and not re.sub(r"<[^>]+>", "", bloc).strip():
+            protos[dernier] += bloc
+        else:
+            dernier = None
     manquants = MARQUEURS - set(protos)
     if manquants:
         raise ValueError(f"Gabarit incomplet, marqueurs absents : {', '.join(sorted(manquants))}")
@@ -120,7 +129,10 @@ def corps(fiche: dict, p: dict) -> tuple[list[str], list[str]]:
             periode, ecole, diplome = propre(f.get("periode")), propre(f.get("ecole")), propre(f.get("diplome"))
             if not ecole:  # sans école, le diplôme monte sur la ligne de la date
                 ecole, diplome = diplome, ""
-            blocs.append(_remplir(p["formation"], formation=" — ".join(x for x in (periode, ecole) if x)))
+            if "{{periode}}" in p["formation"]:  # gabarit à deux colonnes : école à gauche, période à droite
+                blocs.append(_remplir(p["formation"], formation=ecole, periode=periode))
+            else:
+                blocs.append(_remplir(p["formation"], formation=" — ".join(x for x in (periode, ecole) if x)))
             if diplome:
                 blocs.append(_remplir(p["diplome"], diplome=diplome))
         if propre(fiche.get("certifications")):

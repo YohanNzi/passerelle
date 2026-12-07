@@ -1,9 +1,110 @@
 # Passerelle
 
-Outils d'organisation pour le recrutement et la prospection : contacts, vivier, missions, rapprochement, dossiers de compétences.
+**Les outils du quotidien d'un business manager d'ESN, pilotés depuis Claude** : prospection commerciale,
+vivier de candidats, rapprochement avec les missions et dossiers de compétences au format de la société.
+Un moteur Python déterministe fait les calculs, et Claude lit, harmonise et explique.
 
 **Clé en main pour un utilisateur non technique** : [INSTALLATION.md](INSTALLATION.md) (plugin Claude, 15 minutes, sans terminal).
-Essai complet sans donnée réelle : `uv run passerelle exemple --complet essai/` (contacts, candidats et missions fictifs).
+
+`Python 3.12` · `openpyxl` (seule dépendance) · `pytest` (39 tests) · plugin Claude (skill + 4 commandes)
+
+## Le problème
+Un business manager d'ESN passe une bonne partie de sa semaine sur de la manutention :
+- des exports de contacts hétérogènes (en-têtes variables, doublons, postes en vrac) à transformer en plan de prospection ;
+- des CV reçus par mail en PDF, Word ou photo, et des fiches de mission en PDF, Word ou capture d'appel d'offres ;
+- un dossier de compétences à la charte de la société, refait à la main pour chaque candidat ;
+- le rapprochement entre le vivier et les missions ouvertes, fait de mémoire.
+
+## Ce que fait Passerelle
+
+| Volet | Commandes | Résultat |
+|---|---|---|
+| Prospection | `contacts`, `croiser` | Classeur trié par priorité (avec la raison), organigramme probable, mails probables par format d'entreprise, brouillons de messages selon le profil, relances à J+7 |
+| Vivier et missions | `candidats`, `missions` | Classeurs tenus à jour depuis des fiches JSON, en gardant le suivi saisi à la main |
+| Rapprochement | `rapprocher` | Score sur 100 expliqué critère par critère, matrice candidats × missions, méthode jointe |
+| Dossier de compétences | `dossier` | Document Word anonyme (initiales) produit depuis un gabarit à marqueurs : en-tête, styles et logo restent ceux de la société |
+
+## Architecture : qui fait quoi
+
+```mermaid
+flowchart LR
+    A["CV, fiches de mission<br/>(PDF, Word, image, Outlook)"] --> B["Claude<br/>lecture, harmonisation<br/>des libellés, jugement"]
+    B --> C["Fiches JSON"]
+    D["Exports de contacts<br/>(Excel, CSV)"] --> E
+    C --> E["passerelle (CLI Python)<br/>scores, déduplication,<br/>traçabilité"]
+    E --> F["Classeurs Excel"]
+    E --> G["Dossiers Word"]
+```
+
+Le partage est volontaire. **Python tient la comptabilité** : un même fichier donne toujours le même score, et chaque
+valeur déduite porte sa source (« fichier », « déduit du poste ») ou son niveau de confiance. **Claude porte le jugement
+sémantique** : lire un CV en image, reconnaître que deux libellés désignent la même compétence, relire les
+compétences manquantes. Un score qui varie d'une exécution à l'autre ne se justifierait pas devant un candidat.
+
+## Choix de conception
+- **Aide au choix, jamais sélection** (le recrutement est un usage à haut risque au sens de l'AI Act) : aucun profil
+  n'est écarté, les contraintes de mission (habilitation, sur site) sont affichées « À vérifier » sans être notées,
+  et l'âge, le genre, la nationalité, la photo et l'adresse ne sont ni lus ni conservés.
+- **Pondération lisible** : compétences requises 55, souhaitées 15, expérience 10, disponibilité 10, TJM 5, lieu 5.
+  Un critère non renseigné vaut la moitié des points : ni bonus ni pénalité complète.
+- **Rien n'est envoyé** : l'outil prépare les messages et le suivi, et c'est une personne qui envoie.
+  Les actions qui consomment des crédits d'enrichissement (FullEnrich) demandent une confirmation.
+- **Mails probables gratuits** : le format de chaque entreprise est déduit des adresses déjà connues, avec sa
+  fiabilité affichée. Ces adresses ne sont jamais présentées comme vérifiées.
+- **Données hors dépôt** : `.xlsx`, `.csv`, CV et gabarit de la société sont exclus. Les exemples sont fictifs.
+
+## Essayer en deux minutes (données fictives)
+
+```bash
+uv sync
+uv run passerelle exemple --complet essai/     # contacts, candidats et missions inventés
+cd essai
+uv run passerelle contacts contacts-fictifs.xlsx
+uv run passerelle candidats candidats-fictifs.json      # → vivier.xlsx
+uv run passerelle missions missions-fictives.json       # → missions.xlsx
+uv run passerelle rapprocher vivier.xlsx missions.xlsx  # → rapprochement.xlsx
+```
+
+Extrait de l'onglet **Contacts** (priorité expliquée, service déduit du poste) :
+
+| Priorité | Raison | Poste | Service |
+|---|---|---|---|
+| 6 | service SI / IT (+3), niveau Direction (+3) | DSI - Directeur des Systèmes d'Information | SI / IT |
+| 5 | service Achats (+2), niveau Direction (+3) | Head of Procurement IT | Achats |
+| 5 | service Data (+3), niveau Management (+2) | Responsable Data & BI | Data |
+
+Extrait de l'onglet **Par mission** du rapprochement, pour une mission « Data Engineer GCP » fictive :
+
+| Rang | Candidat | Score | Justification | À vérifier |
+|---|---|---|---|---|
+| 1 | Data Engineer | 92 | 3/3 compétences requises ; 1/2 souhaitées ; 6 ans pour 4 demandés ; dispo le 04/01 pour un début le 04/01 ; TJM 550 € pour 600 € max | |
+| 2 | Ingénieure QA | 38 | 1/3 compétences requises ; 0/2 souhaitées ; 4 ans pour 4 demandés ; dispo le 01/02 pour un début le 04/01 | |
+| 3 | Développeur .NET | 28 | 0/3 compétences requises ; 0/2 souhaitées ; 8 ans pour 4 demandés ; dispo immédiate | TJM |
+
+Les trois profils restent affichés : le classeur propose, il n'écarte personne. La matrice montre l'inverse pour
+la mission .NET (98 pour le développeur .NET). Le dossier de compétences (`dossier`) demande un gabarit Word
+(`--gabarit`), qui n'est pas fourni dans le dépôt.
+
+## Qualité
+- 39 tests (`uv run pytest`) : lecture des en-têtes, déduplication, formats de mail, rapprochement, dossier Word.
+- Deux passes de revue de code avant publication, 9 constats corrigés. Exemples : un vivier écrasé si l'on oubliait
+  l'option d'ajout `-a`, ou « 10 à 15 ans » d'expérience lu comme 1015.
+- Éprouvé sur de vrais CV (PDF, Word, photo) et cinq fiches de mission, qui restent hors du dépôt.
+
+## Structure du dépôt
+
+```
+src/passerelle/   CLI et moteur (contacts, croiser, fiches, rapprochement, dossier…)
+outils/           fabrication d'un gabarit Word à partir d'un dossier modèle de la société
+skill/            skill Claude : consignes et références chargées à la demande
+plugin/           plugin Claude : la skill et les commandes /passerelle:…
+tests/            pytest
+INSTALLATION.md   mise en place côté utilisateur (Claude, connecteurs, projet)
+```
+
+---
+
+# Guide d'utilisation
 
 ## Contacts : nettoyer, qualifier, organiser un fichier de prospection
 
